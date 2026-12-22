@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0A0C10">
+<meta name="referrer" content="no-referrer">
+<title>Cathode remote</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/remote.css">
+</head>
+<body>
+<main id="join" class="screen" hidden>
+  <h1>Cathode</h1>
+  <p>You are about to control the TV in this room.</p>
+  <form id="join-form">
+    <label for="join-name">Your name</label>
+    <input id="join-name" maxlength="24" autocomplete="nickname" autocapitalize="words" placeholder="Guest">
+    <button class="primary" type="submit">Join</button>
+  </form>
+</main>
+
+<main id="expired" class="screen" hidden>
+  <h1>Pass expired</h1>
+  <p id="expired-why">This guest pass has ended or was taken back.</p>
+  <p>Scan the code on the TV again to get a new one.</p>
+</main>
+
+<main id="remote" hidden>
+  <header>
+    <div class="line">
+      <span id="dot" class="dot"></span>
+      <span id="tv-name">Connecting</span>
+      <span id="volume" class="quiet"></span>
+    </div>
+    <div id="playing" class="playing" hidden></div>
+  </header>
+
+  <section id="view-remote" class="view">
+    <div class="row three">
+      <button data-key="BACK" aria-label="Back">Back</button>
+      <button data-key="HOME" aria-label="Home">Home</button>
+      <button data-key="MENU" aria-label="Menu">Menu</button>
+    </div>
+    <div class="pad">
+      <button class="up" data-key="DPAD_UP" data-repeat aria-label="Up">&#9650;</button>
+      <button class="left" data-key="DPAD_LEFT" data-repeat aria-label="Left">&#9664;</button>
+      <button class="ok" data-key="OK" aria-label="OK">OK</button>
+      <button class="right" data-key="DPAD_RIGHT" data-repeat aria-label="Right">&#9654;</button>
+      <button class="down" data-key="DPAD_DOWN" data-repeat aria-label="Down">&#9660;</button>
+    </div>
+    <div class="row three">
+      <button data-key="VOLUME_DOWN" data-repeat aria-label="Volume down">Vol &minus;</button>
+      <button data-key="MUTE" aria-label="Mute">Mute</button>
+      <button data-key="VOLUME_UP" data-repeat aria-label="Volume up">Vol +</button>
+    </div>
+    <div class="row three">
+      <button data-seek="-10000" aria-label="Back ten seconds">&minus;10 s</button>
+      <button class="accent" data-key="PLAY_PAUSE" aria-label="Play or pause">Play / Pause</button>
+      <button data-seek="10000" aria-label="Forward ten seconds">+10 s</button>
+    </div>
+    <form id="typing" class="card" hidden>
+      <label for="typing-text" id="typing-hint">The TV is waiting for text</label>
+      <input id="typing-text" maxlength="500" autocomplete="off" autocapitalize="off" enterkeyhint="send">
+      <div class="row three">
+        <button type="button" data-edit="BACKSPACE">Delete</button>
+        <button type="button" data-edit="ENTER">Enter</button>
+        <button class="primary" type="submit">Send</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="view-party" class="view" hidden>
+    <div class="card">
+      <h2>Party queue</h2>
+      <div id="queue-now" class="quiet">Nothing is playing from the queue.</div>
+      <ol id="queue-list" class="list"></ol>
+      <button id="queue-skip" hidden>Vote to skip</button>
+      <form id="queue-form">
+        <label for="queue-link">Video link</label>
+        <input id="queue-link" type="url" inputmode="url" maxlength="2048" placeholder="https://" required>
+        <label for="queue-title">Title</label>
+        <input id="queue-title" maxlength="200" required>
+        <button class="primary" type="submit">Add to queue</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Quiz</h2>
+      <div id="quiz-info" class="quiet">No quiz is running.</div>
+      <div id="quiz-question" class="question" hidden></div>
+      <div id="quiz-choices" class="choices"></div>
+      <button id="quiz-join" class="primary" hidden>Join the quiz</button>
+      <button id="quiz-buzz" class="buzz" hidden>BUZZ</button>
+      <ol id="quiz-standings" class="list"></ol>
+    </div>
+
+    <div class="card">
+      <h2>Group pick</h2>
+      <div id="pick-info" class="quiet">No group pick is running.</div>
+      <div id="pick-title" class="question" hidden></div>
+      <div id="pick-votes" class="row two" hidden>
+        <button id="pick-no">No</button>
+        <button id="pick-yes" class="primary">Yes</button>
+      </div>
+      <button id="pick-join" class="primary" hidden>Join the pick</button>
+      <ul id="pick-members" class="list"></ul>
+    </div>
+  </section>
+
+  <nav id="tabs">
+    <button data-view="remote" class="on">Remote</button>
+    <button data-view="party" id="tab-party">Party</button>
+  </nav>
+  <div id="toast" class="toast" hidden></div>
+</main>
+<script src="/remote.js"></script>
+</body>
+</html>

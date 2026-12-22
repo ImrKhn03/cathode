@@ -1,0 +1,526 @@
+{
+  "version": 1,
+  "adapters": [
+    {
+      "packageName": "com.google.android.youtube",
+      "name": "YouTube",
+      "alternativePackages": ["com.google.android.youtube.tv"],
+      "category": "STREAMING",
+      "brandColor": "#FF0000",
+      "voiceAliases": ["you tube", "yt"],
+      "display": {
+        "orientation": "LANDSCAPE",
+        "inputMode": "DPAD",
+        "webRoute": "https://www.youtube.com/tv"
+      },
+      "links": {
+        "search": {
+          "uri": "https://www.youtube.com/results?search_query={query}",
+          "targetPackage": "com.google.android.youtube",
+          "verified": true
+        },
+        "openTitle": {
+          "uri": "https://www.youtube.com/watch?v={id}",
+          "targetPackage": "com.google.android.youtube",
+          "verified": true
+        }
+      },
+      "media": { "sessionPackage": "com.google.android.youtube", "seekStepMs": 10000 },
+      "selectors": {
+        "rules": [
+          {
+            "id": "still-watching",
+            "kind": "STILL_WATCHING",
+            "press": [{ "text": "Yes" }],
+            "whenVisible": [{ "textContains": "Continue watching?" }],
+            "cooldownMs": 30000
+          }
+        ]
+      },
+      "store": {
+        "description": "YouTube's own TV interface, full screen, with casting from any phone by TV code.",
+        "badge": "DPAD_READY",
+        "install": { "type": "play", "packageName": "com.google.android.youtube" }
+      }
+    },
+    {
+      "packageName": "com.teamsmart.videomanager.tv",
+      "name": "SmartTube",
+      "alternativePackages": ["com.liskovsoft.smarttubetv.beta"],
+      "category": "STREAMING",
+      "voiceAliases": ["smart tube", "smart youtube"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "links": {
+        "search": {
+          "uri": "https://www.youtube.com/results?search_query={query}",
+          "targetPackage": "com.teamsmart.videomanager.tv",
+          "verified": false
+        },
+        "openTitle": {
+          "uri": "https://www.youtube.com/watch?v={id}",
+          "targetPackage": "com.teamsmart.videomanager.tv",
+          "verified": false
+        }
+      },
+      "media": { "sessionPackage": "com.teamsmart.videomanager.tv", "seekStepMs": 10000 },
+      "store": {
+        "description": "An open-source YouTube client made for TVs, with D-pad navigation and SponsorBlock. Its authors do not support phones, so it may not run.",
+        "badge": "DPAD_READY",
+        "install": {
+          "type": "apk",
+          "apkUrl": "https://github.com/yuliskov/SmartTube/releases/download/latest/smarttube_stable.apk",
+          "releasePage": "https://github.com/yuliskov/SmartTube/releases",
+          "verified": false
+        }
+      }
+    },
+    {
+      "packageName": "com.netflix.mediaclient",
+      "name": "Netflix",
+      "alternativePackages": ["com.netflix.ninja"],
+      "category": "STREAMING",
+      "brandColor": "#E50914",
+      "voiceAliases": ["net flicks"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "links": {
+        "search": {
+          "uri": "https://www.netflix.com/search?q={query}",
+          "targetPackage": "com.netflix.mediaclient",
+          "verified": false
+        },
+        "openTitle": {
+          "uri": "https://www.netflix.com/title/{id}",
+          "targetPackage": "com.netflix.mediaclient",
+          "verified": true
+        }
+      },
+      "media": { "sessionPackage": "com.netflix.mediaclient", "seekStepMs": 10000 },
+      "selectors": {
+        "rules": [
+          {
+            "id": "skip-intro",
+            "kind": "SKIP_INTRO",
+            "press": [{ "text": "Skip Intro" }, { "contentDescription": "Skip Intro" }]
+          },
+          {
+            "id": "skip-recap",
+            "kind": "SKIP_RECAP",
+            "press": [{ "text": "Skip Recap" }, { "contentDescription": "Skip Recap" }]
+          },
+          {
+            "id": "next-episode",
+            "kind": "NEXT_EPISODE",
+            "press": [{ "text": "Next Episode" }, { "contentDescription": "Next Episode" }],
+            "cooldownMs": 15000,
+            "enabledByDefault": false
+          },
+          {
+            "id": "still-watching",
+            "kind": "STILL_WATCHING",
+            "press": [{ "text": "Continue Watching" }, { "text": "Continue Playing" }],
+            "whenVisible": [{ "textContains": "still watching" }],
+            "cooldownMs": 30000
+          }
+        ],
+        "profile": {
+          "screen": [{ "textContains": "Who's watching" }],
+          "cooldownMs": 10000
+        }
+      },
+      "store": {
+        "description": "Films and series. Runs as the phone app in landscape, skips intros and recaps, and picks your profile. Needs a plan that allows TV-size screens.",
+        "badge": "DPAD_READY",
+        "install": { "type": "play", "packageName": "com.netflix.mediaclient" }
+      }
+    },
+    {
+      "packageName": "com.amazon.avod.thirdpartyclient",
+      "name": "Prime Video",
+      "alternativePackages": ["com.amazon.amazonvideo.livingroom"],
+      "category": "STREAMING",
+      "brandColor": "#00A8E1",
+      "voiceAliases": ["prime", "amazon prime", "amazon prime video", "amazon video"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "CURSOR" },
+      "links": {
+        "openTitle": {
+          "uri": "https://app.primevideo.com/detail?gti={id}",
+          "verified": false
+        }
+      },
+      "media": { "sessionPackage": "com.amazon.avod.thirdpartyclient", "seekStepMs": 10000 },
+      "selectors": {
+        "rules": [
+          {
+            "id": "skip-intro",
+            "kind": "SKIP_INTRO",
+            "press": [{ "text": "Skip Intro" }, { "contentDescription": "Skip Intro" }]
+          },
+          {
+            "id": "skip-recap",
+            "kind": "SKIP_RECAP",
+            "press": [{ "text": "Skip Recap" }, { "contentDescription": "Skip Recap" }]
+          },
+          {
+            "id": "next-episode",
+            "kind": "NEXT_EPISODE",
+            "press": [{ "text": "Next Episode" }, { "contentDescription": "Next Episode" }],
+            "cooldownMs": 15000,
+            "enabledByDefault": false
+          },
+          {
+            "id": "still-watching",
+            "kind": "STILL_WATCHING",
+            "press": [{ "text": "Continue Watching" }],
+            "whenVisible": [{ "textContains": "still watching" }],
+            "cooldownMs": 30000
+          }
+        ],
+        "profile": {
+          "screen": [{ "textContains": "Who's watching" }],
+          "cooldownMs": 10000
+        }
+      },
+      "store": {
+        "description": "Amazon's films, series and live sport. Runs as the phone app with the cursor, and skips intros and recaps.",
+        "badge": "WORKS_WITH_CURSOR",
+        "install": { "type": "play", "packageName": "com.amazon.avod.thirdpartyclient" }
+      }
+    },
+    {
+      "packageName": "in.startv.hotstar",
+      "name": "JioHotstar",
+      "category": "STREAMING",
+      "voiceAliases": ["hotstar", "hot star", "jio hotstar", "disney hotstar", "jio cinema"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "CURSOR" },
+      "media": { "sessionPackage": "in.startv.hotstar", "seekStepMs": 10000 },
+      "selectors": {
+        "rules": [
+          {
+            "id": "skip-intro",
+            "kind": "SKIP_INTRO",
+            "press": [{ "text": "Skip Intro" }, { "contentDescription": "Skip Intro" }]
+          },
+          {
+            "id": "skip-recap",
+            "kind": "SKIP_RECAP",
+            "press": [{ "text": "Skip Recap" }, { "contentDescription": "Skip Recap" }]
+          },
+          {
+            "id": "next-episode",
+            "kind": "NEXT_EPISODE",
+            "press": [{ "text": "Next Episode" }, { "contentDescription": "Next Episode" }],
+            "cooldownMs": 15000,
+            "enabledByDefault": false
+          },
+          {
+            "id": "still-watching",
+            "kind": "STILL_WATCHING",
+            "press": [{ "text": "Continue Watching" }],
+            "whenVisible": [{ "textContains": "still watching" }],
+            "cooldownMs": 30000
+          }
+        ],
+        "profile": {
+          "screen": [{ "textContains": "Who's watching" }],
+          "cooldownMs": 10000
+        }
+      },
+      "store": {
+        "description": "Cricket, live sport, films and series from JioHotstar. Runs as the phone app with the cursor.",
+        "badge": "WORKS_WITH_CURSOR",
+        "install": { "type": "play", "packageName": "in.startv.hotstar" }
+      }
+    },
+    {
+      "packageName": "com.crunchyroll.crunchyroid",
+      "name": "Crunchyroll",
+      "category": "STREAMING",
+      "brandColor": "#F47521",
+      "voiceAliases": ["crunchy roll", "crunchy"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "CURSOR" },
+      "links": {
+        "search": { "uri": "https://www.crunchyroll.com/search?q={query}", "targetPackage": "com.crunchyroll.crunchyroid", "verified": false }
+      },
+      "media": { "sessionPackage": "com.crunchyroll.crunchyroid", "seekStepMs": 10000 },
+      "store": {
+        "description": "Anime from Crunchyroll. Runs as the phone app with the cursor. Its Android TV build has the same name, so that is what opens when it is the one installed.",
+        "badge": "WORKS_WITH_CURSOR",
+        "install": { "type": "play", "packageName": "com.crunchyroll.crunchyroid" }
+      }
+    },
+    {
+      "packageName": "com.spotify.music",
+      "name": "Spotify",
+      "alternativePackages": ["com.spotify.tv.android"],
+      "category": "MUSIC",
+      "brandColor": "#1DB954",
+      "voiceAliases": ["spotify music"],
+      "display": { "orientation": "PORTRAIT", "inputMode": "CURSOR" },
+      "links": {
+        "search": { "uri": "spotify:search:{query}", "verified": true },
+        "openTitle": { "uri": "spotify:track:{id}", "verified": true }
+      },
+      "media": { "sessionPackage": "com.spotify.music", "seekStepMs": 15000 },
+      "store": {
+        "description": "Music and podcasts. The TV shows up as a Spotify Connect speaker, so any phone in the house can pick what plays.",
+        "badge": "WORKS_WITH_CURSOR",
+        "install": { "type": "play", "packageName": "com.spotify.music" }
+      }
+    },
+    {
+      "packageName": "org.jellyfin.mobile",
+      "name": "Jellyfin",
+      "alternativePackages": ["org.jellyfin.androidtv"],
+      "category": "STREAMING",
+      "brandColor": "#00A4DC",
+      "voiceAliases": ["jelly fin"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "media": { "sessionPackage": "org.jellyfin.mobile", "seekStepMs": 10000 },
+      "store": {
+        "description": "Your own films, series and music from a Jellyfin server at home.",
+        "badge": "DPAD_READY",
+        "install": { "type": "play", "packageName": "org.jellyfin.mobile" }
+      }
+    },
+    {
+      "packageName": "com.plexapp.android",
+      "name": "Plex",
+      "category": "STREAMING",
+      "brandColor": "#E5A00D",
+      "voiceAliases": ["flex"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "media": { "sessionPackage": "com.plexapp.android", "seekStepMs": 10000 },
+      "store": {
+        "description": "Your own media library from a Plex server, plus free films and live channels.",
+        "badge": "DPAD_READY",
+        "install": { "type": "play", "packageName": "com.plexapp.android" }
+      }
+    },
+    {
+      "packageName": "org.xbmc.kodi",
+      "name": "Kodi",
+      "category": "STREAMING",
+      "brandColor": "#17B2E7",
+      "voiceAliases": ["cody", "kody"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "media": { "sessionPackage": "org.xbmc.kodi", "seekStepMs": 10000 },
+      "store": {
+        "description": "The open-source media centre for local files, network shares and add-ons, built for a remote.",
+        "badge": "DPAD_READY",
+        "install": { "type": "play", "packageName": "org.xbmc.kodi" }
+      }
+    },
+    {
+      "packageName": "org.videolan.vlc",
+      "name": "VLC",
+      "category": "STREAMING",
+      "brandColor": "#FF8800",
+      "voiceAliases": ["v l c", "vlc player", "vlc media player"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "media": { "sessionPackage": "org.videolan.vlc", "seekStepMs": 10000 },
+      "store": {
+        "description": "Plays almost any video or audio file, from the phone, a USB drive or the network.",
+        "badge": "DPAD_READY",
+        "install": { "type": "play", "packageName": "org.videolan.vlc" }
+      }
+    },
+    {
+      "packageName": "com.phlox.tvwebbrowser",
+      "name": "TV Bro",
+      "category": "OTHER",
+      "voiceAliases": ["tv browser", "browser"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "links": {
+        "search": {
+          "uri": "https://www.google.com/search?q={query}",
+          "targetPackage": "com.phlox.tvwebbrowser",
+          "verified": true
+        }
+      },
+      "store": {
+        "description": "A web browser made for a D-pad, with its own on-screen pointer.",
+        "badge": "DPAD_READY",
+        "install": { "type": "play", "packageName": "com.phlox.tvwebbrowser" }
+      }
+    },
+    {
+      "packageName": "com.valvesoftware.steamlink",
+      "name": "Steam Link",
+      "category": "GAMES",
+      "brandColor": "#1B2838",
+      "voiceAliases": ["steam", "steamlink"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "store": {
+        "description": "Stream games from a PC running Steam. Wants a Bluetooth controller and strong Wi-Fi.",
+        "badge": "NEEDS_CONTROLLER",
+        "install": { "type": "play", "packageName": "com.valvesoftware.steamlink" }
+      }
+    },
+    {
+      "packageName": "com.limelight",
+      "name": "Moonlight",
+      "category": "GAMES",
+      "voiceAliases": ["moon light", "moonlight game streaming"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "store": {
+        "description": "Open-source game streaming from a gaming PC running Sunshine. Wants a Bluetooth controller and strong Wi-Fi.",
+        "badge": "NEEDS_CONTROLLER",
+        "install": { "type": "play", "packageName": "com.limelight" }
+      }
+    },
+    {
+      "packageName": "com.gamepass",
+      "name": "Xbox",
+      "alternativePackages": ["com.microsoft.xboxone.smartglass"],
+      "category": "GAMES",
+      "brandColor": "#107C10",
+      "voiceAliases": ["xbox cloud gaming", "game pass", "xbox game pass", "x cloud"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "store": {
+        "description": "Xbox cloud gaming: console games streamed from Microsoft's servers. Needs a controller and a Game Pass plan.",
+        "badge": "NEEDS_CONTROLLER",
+        "install": { "type": "play", "packageName": "com.gamepass" }
+      }
+    },
+    {
+      "packageName": "com.retroarch",
+      "name": "RetroArch",
+      "alternativePackages": ["com.retroarch.aarch64"],
+      "category": "GAMES",
+      "voiceAliases": ["retro arch", "emulator"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "store": {
+        "description": "One front end for classic console emulators, driven entirely by a controller.",
+        "badge": "NEEDS_CONTROLLER",
+        "install": { "type": "play", "packageName": "com.retroarch" }
+      }
+    },
+    {
+      "packageName": "com.google.android.apps.tachyon",
+      "name": "Google Meet",
+      "alternativePackages": ["com.google.android.apps.meetings"],
+      "category": "CALLS",
+      "brandColor": "#00AC47",
+      "voiceAliases": ["meet", "google duo", "duo"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "CURSOR" },
+      "links": {
+        "openTitle": { "uri": "https://meet.google.com/{id}", "verified": true }
+      },
+      "store": {
+        "description": "Video calls on the big screen using the phone's own cameras. Stand the phone facing the room.",
+        "badge": "WORKS_WITH_CURSOR",
+        "install": { "type": "play", "packageName": "com.google.android.apps.tachyon" }
+      }
+    },
+    {
+      "packageName": "com.whatsapp",
+      "name": "WhatsApp",
+      "category": "CALLS",
+      "brandColor": "#25D366",
+      "voiceAliases": ["whats app", "what's up"],
+      "display": { "orientation": "PORTRAIT", "inputMode": "CURSOR" },
+      "store": {
+        "description": "Messages and video calls using the phone's own cameras. Stand the phone facing the room.",
+        "badge": "WORKS_WITH_CURSOR",
+        "install": { "type": "play", "packageName": "com.whatsapp" }
+      }
+    },
+    {
+      "packageName": "com.ionitech.airscreen",
+      "name": "AirScreen",
+      "category": "OTHER",
+      "voiceAliases": ["air screen", "airplay"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "DPAD" },
+      "store": {
+        "description": "Turns the TV into a receiver for AirPlay, Cast and DLNA.",
+        "badge": "DPAD_READY",
+        "install": { "type": "play", "packageName": "com.ionitech.airscreen" }
+      }
+    },
+    {
+      "packageName": "io.homeassistant.companion.android",
+      "name": "Home Assistant",
+      "alternativePackages": ["io.homeassistant.companion.android.minimal"],
+      "category": "OTHER",
+      "brandColor": "#18BCF2",
+      "voiceAliases": ["hass"],
+      "display": { "orientation": "LANDSCAPE", "inputMode": "CURSOR" },
+      "links": {
+        "openTitle": { "uri": "homeassistant://navigate/{id}", "verified": true }
+      },
+      "store": {
+        "description": "Your smart-home dashboards on the TV, as an app or as an ambient page.",
+        "badge": "WORKS_WITH_CURSOR",
+        "install": { "type": "play", "packageName": "io.homeassistant.companion.android" }
+      }
+    }
+  ],
+  "collections": [
+    {
+      "id": "best",
+      "title": "Best on this TV",
+      "apps": [
+        "com.google.android.youtube",
+        "com.netflix.mediaclient",
+        "com.spotify.music",
+        "org.jellyfin.mobile",
+        "com.plexapp.android",
+        "org.xbmc.kodi",
+        "org.videolan.vlc",
+        "com.phlox.tvwebbrowser"
+      ]
+    },
+    {
+      "id": "streaming",
+      "title": "Streaming",
+      "apps": [
+        "com.google.android.youtube",
+        "com.teamsmart.videomanager.tv",
+        "com.netflix.mediaclient",
+        "com.amazon.avod.thirdpartyclient",
+        "in.startv.hotstar",
+        "com.crunchyroll.crunchyroid",
+        "org.jellyfin.mobile",
+        "com.plexapp.android",
+        "org.xbmc.kodi",
+        "org.videolan.vlc"
+      ]
+    },
+    {
+      "id": "music",
+      "title": "Music",
+      "apps": ["com.spotify.music"]
+    },
+    {
+      "id": "games",
+      "title": "Games for a controller",
+      "apps": [
+        "com.valvesoftware.steamlink",
+        "com.limelight",
+        "com.gamepass",
+        "com.retroarch"
+      ]
+    },
+    {
+      "id": "tools",
+      "title": "Tools",
+      "apps": [
+        "com.phlox.tvwebbrowser",
+        "com.ionitech.airscreen",
+        "io.homeassistant.companion.android",
+        "com.google.android.apps.tachyon",
+        "com.whatsapp"
+      ]
+    },
+    {
+      "id": "new",
+      "title": "New in the catalogue",
+      "apps": [
+        "com.teamsmart.videomanager.tv",
+        "com.limelight",
+        "com.ionitech.airscreen",
+        "io.homeassistant.companion.android"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+#app { max-width: 760px; margin: 0 auto; padding: 14px 16px 40px; }
+#app > header { padding: 6px 2px 12px; font-size: 20px; }
+#app > header .small { margin-left: auto; }
+button.small { width: auto; min-height: 44px; }
+button.danger { color: var(--warn); border-color: var(--warn); }
+.tabs { position: static; flex-wrap: wrap; justify-content: flex-start; padding: 0; background: none; border: 0; }
+.tabs button { width: auto; max-width: none; min-height: 46px; }
+.note { min-height: 1.4em; margin: 12px 2px 0; color: var(--accent); }
+.note.bad { color: var(--warn); }
+.code { font-size: 30px; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; margin: 0; }
+.facts dt { color: var(--quiet); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+select, textarea {
+  font: inherit; color: inherit; width: 100%; background: var(--bg); border: 1px solid var(--edge);
+  border-radius: 16px; padding: 14px; min-height: 58px;
+}
+textarea, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0 0; color: var(--quiet); }
+input[type="file"] { padding: 16px 14px; }
+a.button {
+  display: flex; align-items: center; justify-content: center; min-height: 58px; border-radius: 16px;
+  border: 1px solid var(--edge); background: var(--bg); color: var(--ivory); font-weight: 600; text-decoration: none;
+}
+.list li small { display: block; color: var(--quiet); }

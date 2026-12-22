@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0C10">
+<meta name="referrer" content="no-referrer">
+<title>Cathode admin</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/remote.css">
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<main id="signin" class="screen" hidden>
+  <h1>Cathode admin</h1>
+  <p>Ask the TV for a code, then type the six digits it shows. The code lasts two minutes and works once.</p>
+  <button id="show-code">Show a code on the TV</button>
+  <form id="signin-form">
+    <label for="code">Code on the TV</label>
+    <input id="code" class="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+    <button class="primary" type="submit">Sign in</button>
+  </form>
+  <p id="signin-note" class="note"></p>
+</main>
+
+<main id="app" hidden>
+  <header class="line">
+    <span id="tv-name">Cathode</span>
+    <button id="signout" class="small">Sign out</button>
+  </header>
+  <nav id="tabs" class="tabs">
+    <button data-tab="status" class="on">Status</button>
+    <button data-tab="people">Remotes and guests</button>
+    <button data-tab="apps">Apps</button>
+    <button data-tab="features">Features</button>
+    <button data-tab="backup">Backup</button>
+    <button data-tab="update">Update</button>
+  </nav>
+  <p id="note" class="note"></p>
+
+  <section id="tab-status">
+    <div class="card">
+      <h2>TV</h2>
+      <dl id="status-facts" class="facts"></dl>
+    </div>
+    <div class="card">
+      <h2>Keys</h2>
+      <div class="row three">
+        <button data-key="BACK">Back</button>
+        <button data-key="HOME">Home</button>
+        <button data-key="PLAY_PAUSE">Play / Pause</button>
+        <button data-key="VOLUME_DOWN">Vol &minus;</button>
+        <button data-key="MUTE">Mute</button>
+        <button data-key="VOLUME_UP">Vol +</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Power</h2>
+      <div class="row three">
+        <button data-power="standby">Standby</button>
+        <button data-power="wake">Wake</button>
+        <button data-power="reboot" class="danger">Reboot</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-people" hidden>
+    <div class="card">
+      <h2>Paired remotes</h2>
+      <ul id="remotes" class="list"></ul>
+    </div>
+    <div class="card">
+      <h2>Guest passes</h2>
+      <ul id="passes" class="list"></ul>
+      <button id="revoke-passes" class="danger">Revoke every pass</button>
+      <form id="pass-form">
+        <label for="pass-label">Who is it for</label>
+        <input id="pass-label" maxlength="40" placeholder="Guest">
+        <label for="pass-hours">Hours it lasts</label>
+        <input id="pass-hours" type="number" min="1" max="168" value="12">
+        <button class="primary" type="submit">Create a pass</button>
+      </form>
+      <div id="pass-made" hidden>
+        <label for="pass-url">Send this link to the guest. It is shown once.</label>
+        <input id="pass-url" readonly>
+        <button id="pass-copy">Copy the link</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Guests connected now</h2>
+      <ul id="guests" class="list"></ul>
+    </div>
+  </section>
+
+  <section id="tab-apps" hidden>
+    <div class="card">
+      <h2>Apps</h2>
+      <ul id="apps" class="list"></ul>
+    </div>
+  </section>
+
+  <section id="tab-features" hidden>
+    <form id="call-form" class="card">
+      <h2>Call a feature</h2>
+      <label for="call-feature">Feature</label>
+      <select id="call-feature"></select>
+      <label for="call-action">Action</label>
+      <input id="call-action" autocapitalize="off" autocomplete="off" required>
+      <label for="call-args">Arguments as JSON</label>
+      <textarea id="call-args" rows="5" spellcheck="false">{}</textarea>
+      <button class="primary" type="submit">Call</button>
+      <pre id="call-reply"></pre>
+    </form>
+  </section>
+
+  <section id="tab-backup" hidden>
+    <div class="card">
+      <h2>Backup</h2>
+      <a id="backup-get" class="button" href="/admin/api/backup" download="cathode-backup.bin">Download a backup</a>
+      <label for="backup-file">Restore from a backup file</label>
+      <input id="backup-file" type="file">
+      <button id="backup-put" class="danger">Restore</button>
+    </div>
+    <div class="card">
+      <h2>Adapter override</h2>
+      <label for="adapter-file">A JSON file that changes how one app is driven</label>
+      <input id="adapter-file" type="file" accept="application/json,.json">
+      <button id="adapter-put">Upload</button>
+    </div>
+  </section>
+
+  <section id="tab-update" hidden>
+    <div class="card">
+      <h2>Update</h2>
+      <dl id="update-facts" class="facts"></dl>
+      <pre id="update-notes" hidden></pre>
+      <button id="update-check">Check for an update</button>
+      <button id="update-install" class="primary" hidden>Install it</button>
+    </div>
+  </section>
+</main>
+<script src="/admin.js"></script>
+</body>
+</html>

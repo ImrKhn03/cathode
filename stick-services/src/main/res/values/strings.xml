@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stick_accessibility_label">Cathode remote control</string>
+    <string name="stick_accessibility_description">Lets a paired Cathode remote move the focus, press OK, Back and Home, and type into text fields on this phone while it is used as a TV. Cathode does not read or store what is on screen.</string>
+    <string name="stick_listener_label">Cathode now playing</string>
+    <string name="stick_ime_label">Cathode remote keyboard</string>
+    <string name="stick_channel_name">TV mode</string>
+    <string name="capture_channel">TV sound</string>
+    <string name="capture_title">Hearing the TV for private listening or subtitles</string>
+    <string name="stick_notification_title">Cathode is ready</string>
+    <string name="stick_notification_text">Remotes on this Wi-Fi can connect</string>
+    <string name="stick_panel_hint">Cathode is on the big screen</string>
+</resources>

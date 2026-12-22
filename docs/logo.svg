@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 108 108" role="img" aria-label="Cathode">
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#5CF2C7" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#5CF2C7" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="108" height="108" rx="24" fill="#0A0C10"/>
+  <ellipse cx="54" cy="54" rx="34" ry="12" fill="url(#glow)"/>
+  <g transform="translate(24 30) scale(0.5)">
+    <path d="M22,8C45,4 75,4 98,8C106,9.4 110.6,14 112,22C115,38 115,58 112,74C110.6,82 106,86.6 98,88C75,92 45,92 22,88C14,86.6 9.4,82 8,74C5,58 5,38 8,22C9.4,14 14,9.4 22,8Z" fill="none" stroke="#F2EFE8" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M26,48Q60,37 94,48Q60,59 26,48Z" fill="#5CF2C7" fill-opacity="0.28"/>
+    <path d="M22,48Q60,42.4 98,48Q60,53.6 22,48Z" fill="#5CF2C7"/>
+    <path d="M40,48Q60,46.2 80,48Q60,49.8 40,48Z" fill="#FFFFFF"/>
+  </g>
+</svg>
