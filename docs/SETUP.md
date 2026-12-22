@@ -52,14 +52,14 @@ Play Store from the TV: **Settings → Accounts → Add a Google account**.
 With the scripts:
 
 ```bash
-adb install cathode-tv-0.1.2.apk
+adb install cathode-tv-0.1.3.apk
 scripts/provision.sh
 ```
 
 Or the same thing by hand:
 
 ```bash
-adb install cathode-tv-0.1.2.apk
+adb install cathode-tv-0.1.3.apk
 adb shell dpm set-device-owner io.github.imrkhn03.cathode/.AdminReceiver
 adb shell pm grant io.github.imrkhn03.cathode android.permission.WRITE_SECURE_SETTINGS
 adb shell pm grant io.github.imrkhn03.cathode android.permission.CHANGE_CONFIGURATION
