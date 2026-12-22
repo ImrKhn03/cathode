@@ -124,6 +124,8 @@ the monitor at its own resolution and the phone's screen can stay off.
 **New here? Follow the [step-by-step setup guide](docs/SETUP.md)**: resetting the TV phone, installing, pairing a
 remote, and every optional extra. The short version for developers is below.
 
+Setting it up with an AI agent such as Claude Code or Codex? Point it at [AGENTS.md](AGENTS.md).
+
 ### What you need
 - A phone for the TV: Android 8.0 or newer, ideally with USB-C video out (DisplayPort alt mode) and a USB-C to
   HDMI adapter. The TV features were designed around a Samsung Galaxy S20 FE.
