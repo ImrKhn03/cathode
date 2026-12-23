@@ -124,6 +124,7 @@ class ShellProtocolTest {
             ShellRequest.Assistant(displayId = 13),
             ShellRequest.AssistantCheck(taskId = 173),
             ShellRequest.AssistantDismiss(taskId = 173),
+            ShellRequest.YouTubeLink,
         )
         for (request in requests) {
             assertEquals(request, ShellWire.request(ShellWire.encode(request)))

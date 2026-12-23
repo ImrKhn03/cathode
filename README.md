@@ -68,6 +68,8 @@ the monitor at its own resolution and the phone's screen can stay off.
 - **Full settings** for the phone underneath: Wi-Fi, Bluetooth, display size and night light, sound output,
   apps, accounts, clock, accessibility and privacy, all reachable with the remote.
 - **Quiet while it is a TV**: phone notifications stay off the screen, and the phone's own panel stays dark.
+- **A Bluetooth mouse** paired with the phone moves a cursor on the TV. With the helper below it hovers, clicks,
+  drags and scrolls as it does on a computer; right-click is Back and middle-click is Home.
 
 ### The remote app
 - **Buttons, touchpad or swipe pad**, plus back, home, recent apps, volume and play.
@@ -86,8 +88,8 @@ the monitor at its own resolution and the phone's screen can stay off.
 - **Agent mode** works through other apps' screens for multi-step requests, and asks you before anything it
   cannot undo.
 - **Gemini on the TV**: the phone's own assistant, signed in to your Google account, opens over whatever is
-  on from the top bar, the remote, or "Hey Gemini", and leaves when it has done what you asked. It needs the
-  helper below.
+  on from the top bar, the remote, or "Hey Gemini", and leaves when it has done what you asked. A video it
+  sends to the phone's YouTube app opens on YouTube's TV page instead. It needs the helper below.
 - **Second screen**: the cast, trivia, lyrics or the score of what is on, and questions answered without
   spoilers past where you are.
 
@@ -120,6 +122,7 @@ the monitor at its own resolution and the phone's screen can stay off.
 ### Web
 - **A remote in any browser**, for guests without the app, served by the TV on your home network.
 - **An admin page** on the same server, unlocked with a code shown on the TV, plus self-update and webhooks.
+- **TV builds of apps.** Upload an app's Android TV version on the admin page and Cathode installs it, but only when it is signed by the same publisher as the copy the Play Store installed.
 
 ## Privacy and security
 - Remotes pair with a six-digit code using EC J-PAKE, then every message is encrypted with AES-GCM.

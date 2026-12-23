@@ -114,8 +114,8 @@ internal fun AmbientScreen(stick: StickRuntime, lux: () -> Float?, leaving: () -
             NowPlaying(stick, settings, Modifier.align(Alignment.TopEnd))
         }
         if (dim > 0f) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF2A1400).copy(alpha = 0.16f * dim)))
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f * dim)))
+            Box(Modifier.fillMaxSize().background(Color(0xFF2A1400).copy(alpha = 0.1f * dim)))
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f * dim)))
         }
     }
 }

@@ -107,7 +107,7 @@ class AndroidStickDevice(private val context: Context, private val runtime: Stic
     private fun press(key: RemoteKey, long: Boolean, arrivedAt: Long): Boolean =
         if (runtime.ambient.wakeFor(key)) true else when (key) {
             RemoteKey.HOME -> if (long) runtime.panels.quickPanel() else home(arrivedAt)
-            RemoteKey.OK -> if (long) menu() else runtime.input.press(key)
+            RemoteKey.OK -> if (long) menu() else runtime.input.press(key, runtime.displays.targetDisplayId())
             RemoteKey.MENU -> menu()
             RemoteKey.RECENTS -> runtime.panels.switcher()
             RemoteKey.VOLUME_UP -> volume(AudioManager.ADJUST_RAISE)
@@ -120,7 +120,7 @@ class AndroidStickDevice(private val context: Context, private val runtime: Stic
             RemoteKey.PREVIOUS -> runtime.media.previous() || mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
             RemoteKey.CHANNEL_UP -> mediaKey(KeyEvent.KEYCODE_CHANNEL_UP)
             RemoteKey.CHANNEL_DOWN -> mediaKey(KeyEvent.KEYCODE_CHANNEL_DOWN)
-            else -> runtime.input.press(key) || digit(key)
+            else -> runtime.input.press(key, runtime.displays.targetDisplayId()) || digit(key)
         }
 
     private fun home(arrivedAt: Long): Boolean {

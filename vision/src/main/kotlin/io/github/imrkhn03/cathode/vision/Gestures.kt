@@ -1,5 +1,6 @@
 package io.github.imrkhn03.cathode.vision
 
+import java.util.Locale
 import kotlin.math.abs
 
 enum class HandShape { OPEN_PALM, FIST, POINTING, OTHER }
@@ -93,7 +94,11 @@ class GestureReader(
     var ignoredReturn: SwipeDirection? = null
         private set
 
-    private class Seen(val timeMs: Long, val wrist: Point, val palm: Float)
+    /** How the sweep the last [read] reported was made, for telling a meant sweep from a misread one. */
+    var sweepDetail: String? = null
+        private set
+
+    private class Seen(val timeMs: Long, val wrist: Point, val palm: Float, val shape: HandShape)
 
     private class Sweep(val direction: SwipeDirection, val from: Point, val until: Long)
 
@@ -122,6 +127,7 @@ class GestureReader(
     /** [handId] names the hand being read; when the camera moves to another hand, nothing carries over. */
     fun read(timeMs: Long, hand: HandSample?, handId: Int = 0): List<GestureEvent> {
         ignoredReturn = null
+        sweepDetail = null
         if (hand == null) {
             if (timeMs - lastSeen > LOST_MS) forget()
             state = state.copy(hand = false, holdProgress = 0f, pinching = false)
@@ -193,7 +199,7 @@ class GestureReader(
         restAnchor?.let { hand.wrist.distanceTo(it) <= CLICK_REACH_PALMS * hand.palmSize } == true
 
     private fun swipe(timeMs: Long, hand: HandSample): GestureEvent? {
-        track.addLast(Seen(timeMs, hand.wrist, hand.palmSize))
+        track.addLast(Seen(timeMs, hand.wrist, hand.palmSize, hand.shape))
         while (timeMs - track.first().timeMs > swipeWindowMs + restMs + REST_SPARE_MS) track.removeFirst()
         lastSweep?.let { if (timeMs >= it.until || backAt(it.from)) lastSweep = null }
         if (timeMs < quietUntil) return null
@@ -201,6 +207,10 @@ class GestureReader(
         val travel = hand.wrist - from.wrist
         val towardViewersRight = if (mirrored) travel.x > 0 else travel.x < 0
         val direction = if (towardViewersRight) SwipeDirection.RIGHT else SwipeDirection.LEFT
+        val looks = track.count { it.timeMs > from.timeMs }
+        val detail = "%.1f palms across and %.1f down in %d ms over %d looks, from a resting %s to %s".format(
+            Locale.ROOT, abs(travel.x) / hand.palmSize, travel.y / hand.palmSize, timeMs - from.timeMs, looks, from.shape, hand.shape,
+        )
         track.clear()
         state = GestureState(hand = true)
         if (lastSweep?.direction?.let { it != direction } == true) {
@@ -212,6 +222,7 @@ class GestureReader(
         holdStart = null
         holdAnchor = null
         held = true
+        sweepDetail = detail
         return GestureEvent.Swipe(direction)
     }
 

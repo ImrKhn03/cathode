@@ -14,17 +14,32 @@ import kotlinx.coroutines.launch
 /** The on-screen cursor and the touches made with it or sent straight from mirror touch. Main thread only. */
 class PointerController(private val displays: DisplayController, private val scope: CoroutineScope) {
     private val shown = MutableStateFlow<Cursor?>(null)
+    private val byMouse = MutableStateFlow(false)
     private var position = Cursor()
     private var hiding: Job? = null
 
     /** Null while the cursor is hidden. */
     val cursor: StateFlow<Cursor?> get() = shown
 
-    fun move(dx: Float, dy: Float): Boolean {
+    /**
+     * True while a mouse drives the cursor. A mouse reports its place a hundred times a second, so the
+     * cursor is drawn exactly there, where the touchpad's and the camera's sparser moves are eased.
+     */
+    val followsMouse: StateFlow<Boolean> get() = byMouse
+
+    fun move(dx: Float, dy: Float, fromMouse: Boolean = false): Boolean {
         val aspect = aspect() ?: return false
         position = position.movedBy(dx, dy, aspect)
+        byMouse.value = fromMouse
         reveal()
         return true
+    }
+
+    /** The cursor's place in the TV display's pixels, as an event sent to that display needs it. */
+    fun pixels(): Pair<Float, Float>? {
+        val size = displays.targetSize()
+        if (size.width == 0 || size.height == 0) return null
+        return position.x * (size.width - 1) to position.y * (size.height - 1)
     }
 
     fun click(long: Boolean): Boolean {
@@ -37,6 +52,32 @@ class PointerController(private val displays: DisplayController, private val sco
         reveal()
         val stroke = position.scrollStroke(dx, dy, aspect)
         return swipeAt(stroke.x1, stroke.y1, stroke.x2, stroke.y2, SCROLL_MS)
+    }
+
+    /** Where the cursor is, shown or not. */
+    val at: Cursor get() = position
+
+    /** A wheel notch: the content under the cursor moves by ([dx], [dy]) and stays there. */
+    fun wheel(dx: Float, dy: Float): Boolean {
+        val aspect = aspect() ?: return false
+        reveal()
+        val stroke = position.scrollStroke(dx, dy, aspect)
+        return dragAt(stroke.x1, stroke.y1, stroke.x2, stroke.y2, SCROLL_MS.toLong())
+    }
+
+    /** A press that began at [from] and was let go where the cursor is now. */
+    fun dragFrom(from: Cursor, durationMs: Long): Boolean {
+        reveal()
+        return dragAt(from.x, from.y, position.x, position.y, durationMs)
+    }
+
+    private fun dragAt(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean {
+        val service = CathodeAccessibilityService.instance ?: return false
+        val size = displays.targetSize()
+        if (size.width == 0) return false
+        val w = size.width - 1
+        val h = size.height - 1
+        return service.drag(displays.targetDisplayId(), x1 * w, y1 * h, x2 * w, y2 * h, durationMs)
     }
 
     fun tapAt(x: Float, y: Float, long: Boolean): Boolean {

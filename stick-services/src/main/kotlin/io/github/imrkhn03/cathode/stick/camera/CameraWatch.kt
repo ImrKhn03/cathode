@@ -154,6 +154,7 @@ class CameraWatch internal constructor(
                         if (seen != null) followedHand = seen.first
                         reader.read(now, seen?.second, followedHand).forEach { act(it) }
                         reader.ignoredReturn?.let { Log.d(TAG, "Gesture: a sweep $it ignored as the hand coming back") }
+                        reader.sweepDetail?.let { Log.d(TAG, "Gesture: that sweep was $it, hand $followedHand") }
                         hands.value = reader.state
                     } else {
                         hands.value = GestureState()

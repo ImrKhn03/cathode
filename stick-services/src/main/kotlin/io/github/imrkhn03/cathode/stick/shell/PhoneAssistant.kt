@@ -12,6 +12,8 @@ import io.github.imrkhn03.cathode.stick.display.DisplayController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,7 +34,11 @@ class PhoneAssistant internal constructor(
     private val lastInputMs: () -> Long,
 ) {
     private val state = MutableStateFlow<String?>(null)
+    private val shownTask = MutableStateFlow<Int?>(null)
     private var watching: Job? = null
+
+    /** True while the assistant is on the TV. It listens for itself then, so nothing else should hold the microphone. */
+    val showing: Flow<Boolean> = shownTask.map { it != null }
 
     /** What the assistant is called, or null while it cannot be shown: no shell, or a phone without one. */
     val name: StateFlow<String?> = state.asStateFlow()
@@ -53,7 +59,14 @@ class PhoneAssistant internal constructor(
         if (!reply.ok) return reply.detail ?: "The assistant did not open"
         val task = reply.detail?.toIntOrNull() ?: return null
         watching?.cancel()
-        watching = scope.launch { putAwayWhenDone(task, before) }
+        shownTask.value = task
+        watching = scope.launch {
+            try {
+                putAwayWhenDone(task, before)
+            } finally {
+                shownTask.compareAndSet(task, null)
+            }
+        }
         return null
     }
 

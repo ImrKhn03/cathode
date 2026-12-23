@@ -30,6 +30,7 @@ import io.github.imrkhn03.cathode.stick.input.PointerController
 import io.github.imrkhn03.cathode.stick.media.MediaHub
 import io.github.imrkhn03.cathode.stick.overlay.Osd
 import io.github.imrkhn03.cathode.stick.overlay.TvOverlays
+import io.github.imrkhn03.cathode.stick.shell.CaughtLinks
 import io.github.imrkhn03.cathode.stick.shell.PhoneAssistant
 import io.github.imrkhn03.cathode.stick.system.SystemControls
 import io.github.imrkhn03.cathode.stick.features.StickFeatures
@@ -42,6 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 
 interface StickRuntimeOwner {
     val stick: StickRuntime
@@ -118,6 +120,12 @@ class StickRuntime(context: Context, val activities: StickActivities, admin: Com
     val power = PowerController(app, policy, input)
     val heat = HeatLog(File(app.filesDir, "heat.csv"))
     val device = AndroidStickDevice(app, this)
+    val caughtLinks = CaughtLinks(
+        wanted = combine(settings.prefs, displays.displays) { prefs, shown ->
+            prefs.youtube == YouTubeRoute.TV_PAGE && shown.external != null
+        },
+        open = { link -> device.open(link, mime = null, title = null) },
+    )
     val pictures = Pictures(app) { features.net }
     val features = StickFeatures(app, this)
     val ambient = AmbientController(app, this)

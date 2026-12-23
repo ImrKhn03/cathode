@@ -46,6 +46,7 @@ import java.io.IOException
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -108,7 +109,7 @@ class StickVoice internal constructor(private val parts: VoiceParts) {
     val wake = WakeWordListener(
         parts.context,
         parts.wakeStore,
-        parts.sensors,
+        allowed = combine(parts.sensors, parts.runtime.assistant.showing) { on, assistantShowing -> on && !assistantShowing },
         assistant = { parts.runtime.assistant.name.value },
         callAssistant = { parts.runtime.assistant.open() },
     ) { text -> pipeline.say(text) }

@@ -54,6 +54,14 @@ sealed interface ShellRequest {
     @SerialName("allow-capture")
     data class AllowCapture(val packageName: String) : ShellRequest
 
+    /**
+     * Moves the screens that opened over [guardPackage]'s guard on the phone's dark panel to [displayId].
+     * Replies with how many were moved.
+     */
+    @Serializable
+    @SerialName("carry-to-tv")
+    data class CarryToTv(val displayId: Int, val guardPackage: String) : ShellRequest
+
     /** Replies with the app behind the phone's assistant setting. */
     @Serializable
     @SerialName("assistant-app")
@@ -76,6 +84,30 @@ sealed interface ShellRequest {
     @Serializable
     @SerialName("assistant-dismiss")
     data class AssistantDismiss(val taskId: Int) : ShellRequest
+
+    /**
+     * Waits a few seconds for another app to start the phone's YouTube app with a link the TV's own page
+     * can show, stops that start and replies with the link; replies with nothing when none came. Such
+     * starts are stopped only while this keeps being asked.
+     */
+    @Serializable
+    @SerialName("youtube-link")
+    data object YouTubeLink : ShellRequest
+
+    /**
+     * One thing a mouse did, to be played on [displayId] as a real mouse event at ([x], [y]) in that
+     * display's pixels. [across] and [up] are wheel notches and matter to a scroll only.
+     */
+    @Serializable
+    @SerialName("mouse")
+    data class Mouse(
+        val displayId: Int,
+        val act: MouseAct,
+        val x: Float,
+        val y: Float,
+        val across: Float = 0f,
+        val up: Float = 0f,
+    ) : ShellRequest
 
     @Serializable
     @SerialName("gamepad")

@@ -102,6 +102,14 @@ class DisplayController(private val context: Context, private val activities: St
 
     fun showLauncher(): Boolean = launchOnTv(Intent(context, activities.tv))
 
+    /**
+     * Key presses go to whichever display last had a screen opened on it. After a dialog on the phone's
+     * panel closes that is the panel, whose guard takes no keys, so every press would wait there until
+     * Android declares the app frozen. Opening a screen on the TV's display hands the keys back.
+     */
+    fun refocusTv(): Boolean =
+        launchOnTv(Intent(context, TvFocusActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
+
     /** In extended modes the phone's own panel shows a black guard so it stays dark and cool. */
     fun showPanelGuard() {
         val options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)

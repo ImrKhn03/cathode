@@ -1,6 +1,6 @@
 [versions]
-app-version = "0.1.4"
-app-versionCode = "5"
+app-version = "0.1.5"
+app-versionCode = "6"
 agp = "9.5.3"
 kotlin = "2.5.0"
 coroutines = "1.11.0"

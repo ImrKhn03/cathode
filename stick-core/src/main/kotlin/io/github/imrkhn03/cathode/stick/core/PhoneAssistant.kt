@@ -34,6 +34,19 @@ fun openTasks(listing: String): List<OpenTask> {
     return tasks
 }
 
+/**
+ * Screens that opened over the black guard on the phone's own panel, top first. The panel is dark while the
+ * picture is on the monitor, so a dialog there is one nobody can see or answer, and it is carried to the
+ * TV's display. [tasks] are in the system's order, top first; the guard is the only screen of
+ * [guardPackage] off the TV's display.
+ */
+fun panelStrays(tasks: List<OpenTask>, guardPackage: String, tvDisplay: Int): List<Int> {
+    val guard = tasks.indexOfFirst { it.packageName == guardPackage && it.displayId != tvDisplay }
+    if (guard < 0) return emptyList()
+    val panel = tasks[guard].displayId
+    return tasks.take(guard).filter { it.displayId == panel && it.visible }.map { it.id }
+}
+
 fun assistantPlace(tasks: List<OpenTask>, assistantPackage: String, tvDisplay: Int): AssistantPlace {
     val showing = tasks.filter { it.packageName == assistantPackage && it.visible }
     return when {

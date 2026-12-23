@@ -4,7 +4,7 @@ sealed interface WakeEvent {
     /** The wake phrase was just heard, so the listening indicator should come on. */
     data object Woke : WakeEvent
 
-    /** The utterance ended. [text] is what followed the wake phrase and is empty when nothing did. */
+    /** The request ended. [text] is what was asked and is empty when nothing was. */
     data class Command(val text: String) : WakeEvent
 
     /** The phone's own assistant was called by name. It does its own listening, so nothing is passed on. */
@@ -12,13 +12,15 @@ sealed interface WakeEvent {
 }
 
 /**
- * Follows one microphone's transcripts and reports "hey Cathode" once per utterance. It holds no audio
+ * Follows one microphone's transcripts and reports "hey Cathode" once per utterance. The name said alone
+ * waits for the request in the next utterance, as people pause after calling something. It holds no audio
  * and calls nothing, so wake-word detection stays on the device.
  */
 data class WakeWordMatcher(
     private val awake: Boolean = false,
     private val assistant: String? = null,
     private val called: Boolean = false,
+    private val waiting: Boolean = false,
 ) {
     /** The same matcher, answering to the phone's assistant by [name] too; null when the TV cannot show one. */
     fun withAssistant(name: String?): WakeWordMatcher = if (name == assistant) this else copy(assistant = name)
@@ -34,9 +36,12 @@ data class WakeWordMatcher(
                 val next = if (transcript is Transcript.Final) rested else copy(called = true)
                 next to WakeEvent.Assistant.takeUnless { called }
             }
-            transcript is Transcript.Final -> rested to command?.let { WakeEvent.Command(it) }.takeUnless { called }
-            command != null && !awake && !called -> copy(awake = true) to WakeEvent.Woke
-            else -> this to null
+            transcript !is Transcript.Final -> if (command != null && !awake && !called && !waiting) copy(awake = true) to WakeEvent.Woke else this to null
+            called -> rested to null
+            command?.isBlank() == true -> copy(awake = false, waiting = true) to WakeEvent.Woke.takeUnless { awake || waiting }
+            waiting -> rested to WakeEvent.Command(command ?: transcript.text.trim())
+            command != null -> rested to WakeEvent.Command(command)
+            else -> rested to null
         }
     }
 }
@@ -46,6 +51,16 @@ data class WakeWordMatcher(
  * so near misses such as "hey cathod", "a cathode", "hey kathode" and "hey cath ode" count.
  */
 fun commandAfterWakeWord(text: String): String? = wordsAfter(text, NAME, nameEdits = 2)
+
+/**
+ * The two words that followed a clear greeting, for seeing what the recogniser wrote when someone called
+ * the TV and it did not answer. Null when nobody greeted anything.
+ */
+fun heardAfterGreeting(text: String): String? {
+    val words = WORD.findAll(text).map { it.value.letters() }.toList()
+    val at = words.indexOfFirst { it in CLEAR_GREETINGS }
+    return words.drop(at + 1).take(2).joinToString(" ").takeIf { at >= 0 && it.isNotBlank() }
+}
 
 /** The words after a greeting and [name], or null when they were not said. A name heard as two words must be closer. */
 private fun wordsAfter(text: String, name: String, nameEdits: Int): String? {
@@ -86,5 +101,6 @@ private fun edits(a: String, b: String): Int {
 
 private val WORD = Regex("\\S+")
 private val GREETINGS = setOf("hey", "hay", "hei", "hi", "he", "a", "eh", "ay", "aye", "ok", "okay")
+private val CLEAR_GREETINGS = setOf("hey", "hay", "hei", "hi", "ok", "okay")
 private const val NAME = "cathode"
 private const val MIN_NAME_LENGTH = 5

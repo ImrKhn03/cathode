@@ -97,6 +97,14 @@
       <h2>Apps</h2>
       <ul id="apps" class="list"></ul>
     </div>
+    <div class="card">
+      <h2>Install a TV build</h2>
+      <p>Some apps have a separate Android TV version that the Play Store gives to TVs only. Upload that version's file here (.apk, .apkm, .xapk or .apks). Cathode installs it only when it is signed by the same publisher as the app the Play Store installed on this TV.</p>
+      <label for="tv-build-file">The TV build's file</label>
+      <input id="tv-build-file" type="file" accept=".apk,.apkm,.xapk,.apks">
+      <label for="tv-build-replace"><input id="tv-build-replace" type="checkbox"> Replace the installed app if this file is an older version. That signs you out of the app</label>
+      <button id="tv-build-put" class="primary">Check and install</button>
+    </div>
   </section>
 
   <section id="tab-features" hidden>

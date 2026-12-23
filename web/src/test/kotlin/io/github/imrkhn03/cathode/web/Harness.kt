@@ -17,6 +17,7 @@ import io.ktor.client.request.header
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
@@ -33,6 +34,8 @@ class FakeHooks : WebHooks {
     val adapters = CopyOnWriteArrayList<String>()
     val restored = CopyOnWriteArrayList<ByteArray>()
     val left = CopyOnWriteArrayList<String>()
+    val tvBuilds = CopyOnWriteArrayList<Pair<String, Boolean>>()
+    val tvBuildFiles = CopyOnWriteArrayList<File>()
     var installs = 0
     var reboots = 0
 
@@ -43,6 +46,11 @@ class FakeHooks : WebHooks {
     override suspend fun restoreBackup(bytes: ByteArray) = HookResult(true).also { restored += bytes }
     override suspend fun checkForUpdate() = UpdateStatus("1.0.0", UpdateOffer("1.1.0", "cathode.apk", "https://github.com/a.apk", 9, false, "New"))
     override suspend fun installUpdate() = HookResult(false, "Nothing downloaded").also { installs++ }
+    override suspend fun installTvBuild(file: File, replace: Boolean): HookResult {
+        tvBuildFiles += file
+        tvBuilds += file.readText() to replace
+        return HookResult(true, "Installing")
+    }
     override suspend fun reboot() = true.also { reboots++ }
     override suspend fun guestLeft(deviceId: String) {
         left += deviceId

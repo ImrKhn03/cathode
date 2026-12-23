@@ -269,6 +269,14 @@
     if (window.confirm('Replace this TV\u2019s settings with the backup?')) upload('backup-file', '/backup', 'Backup restored');
   });
   $('adapter-put').addEventListener('click', function () { upload('adapter-file', '/adapter', 'Adapter override installed'); });
+  $('tv-build-put').addEventListener('click', function () {
+    var file = $('tv-build-file').files[0];
+    if (!file) return note('Choose a file first', true);
+    note('Uploading and checking the file\u2026');
+    api('POST', '/tv-build' + ($('tv-build-replace').checked ? '?replace=1' : ''), file).then(function (result) {
+      note(result.ok ? result.data.message : why(result), !result.ok);
+    });
+  });
   $('update-check').addEventListener('click', loadUpdate);
   $('update-install').addEventListener('click', function () {
     if (!window.confirm('Install the update now? The TV will restart the app.')) return;

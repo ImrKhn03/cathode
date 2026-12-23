@@ -69,20 +69,20 @@ class StickInstaller internal constructor(private val context: Context, private 
      */
     suspend fun installFile(packageName: String, apk: File, sameSignerAs: String?): Boolean = withContext(Dispatchers.IO) {
         try {
-            val archive = context.packageManager.getPackageArchiveInfo(apk.path, signatureFlags())
+            val archive = context.packageManager.getPackageArchiveInfo(apk.path, SIGNATURE_FLAGS)
             if (archive?.packageName != packageName) {
                 Log.w(TAG, "The file for $packageName holds ${archive?.packageName}; not installing it")
                 return@withContext false
             }
             if (sameSignerAs != null) {
                 val theirs = signers(archive)
-                val ours = signers(context.packageManager.getPackageInfo(sameSignerAs, signatureFlags()))
+                val ours = signers(context.packageManager.getPackageInfo(sameSignerAs, SIGNATURE_FLAGS))
                 if (theirs.isEmpty() || theirs != ours) {
                     Log.w(TAG, "The file for $packageName is signed by someone else; not installing it")
                     return@withContext false
                 }
             }
-            commit(packageName, apk)
+            commit(packageName, listOf(apk))
             true
         } catch (e: IOException) {
             Log.w(TAG, "Could not install $packageName", e)
@@ -95,19 +95,8 @@ class StickInstaller internal constructor(private val context: Context, private 
         }
     }
 
-    private fun signatureFlags(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
-
-    private fun signers(info: PackageInfo): Set<String> {
-        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            info.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }
-        } else {
-            @Suppress("DEPRECATION") info.signatures
-        }
-        return signatures.orEmpty().map { it.toCharsString() }.toSet()
-    }
-
-    private fun commit(packageName: String, apk: File) {
+    /** [parts] are the app itself and any further parts of it, installed together. */
+    fun commit(packageName: String, parts: List<File>) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(packageName)
@@ -115,9 +104,11 @@ class StickInstaller internal constructor(private val context: Context, private 
         }
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
-            session.openWrite("base.apk", 0, apk.length()).use { out ->
-                apk.inputStream().use { it.copyTo(out) }
-                session.fsync(out)
+            parts.forEachIndexed { index, part ->
+                session.openWrite("part$index.apk", 0, part.length()).use { out ->
+                    part.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
             }
             val result = Intent(context, InstallResultReceiver::class.java).putExtra(InstallResultReceiver.EXTRA_PACKAGE, packageName)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
@@ -131,6 +122,18 @@ class StickInstaller internal constructor(private val context: Context, private 
         const val TAG = "Cathode"
         const val MAX_APK_BYTES = 400L * 1024 * 1024
     }
+}
+
+internal val SIGNATURE_FLAGS: Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+
+internal fun signers(info: PackageInfo): Set<String> {
+    val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        info.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }
+    } else {
+        @Suppress("DEPRECATION") info.signatures
+    }
+    return signatures.orEmpty().map { it.toCharsString() }.toSet()
 }
 
 internal fun announceInstall(runtime: StickRuntime, packageName: String, installed: Boolean) {

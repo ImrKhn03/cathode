@@ -8,8 +8,10 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -17,6 +19,7 @@ import io.github.imrkhn03.cathode.pairing.BlobStore
 import io.github.imrkhn03.cathode.voice.Transcript
 import io.github.imrkhn03.cathode.voice.WakeEvent
 import io.github.imrkhn03.cathode.voice.WakeWordMatcher
+import io.github.imrkhn03.cathode.voice.heardAfterGreeting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -67,7 +70,7 @@ class WakeWordListener(
     suspend fun run() {
         combine(state.map { it.enabled }, allowed) { enabled, allowed -> enabled && allowed }.distinctUntilChanged().collectLatest { enabled ->
             if (!enabled) {
-                Log.i(TAG, "Wake word: not listening, it is ${if (state.value.enabled) "waiting for the microphone switch" else "switched off"}")
+                Log.i(TAG, "Wake word: not listening, it is ${if (state.value.enabled) "waiting for the microphone" else "switched off"}")
                 state.value = state.value.copy(listening = false)
                 return@collectLatest
             }
@@ -96,8 +99,10 @@ class WakeWordListener(
         val recognizer = withContext(Dispatchers.Main) { create().apply { setRecognitionListener(Listener(heard)) } }
         var matcher = WakeWordMatcher()
         var failures = 0
+        var wokeAtMs = 0L
         val language = awaitLanguage()
         state.value = state.value.copy(micOpen = true, problem = null)
+        muteBeeps(true)
         try {
             while (true) {
                 withContext(Dispatchers.Main) { recognizer.startListening(request(language)) }
@@ -109,31 +114,40 @@ class WakeWordListener(
                             when (event) {
                                 WakeEvent.Assistant -> {
                                     Log.i(TAG, "Wake word: heard the assistant's name")
+                                    withContext(Dispatchers.Main) { recognizer.cancel() }
+                                    while (heard.tryReceive().isSuccess) Unit
+                                    matcher = WakeWordMatcher()
+                                    state.value = state.value.copy(listening = false)
                                     callAssistant()
+                                    break@utterance
                                 }
                                 WakeEvent.Woke -> {
                                     Log.i(TAG, "Wake word: heard its name")
+                                    wokeAtMs = SystemClock.elapsedRealtime()
                                     state.value = state.value.copy(listening = true)
                                 }
                                 is WakeEvent.Command -> {
+                                    Log.i(TAG, "Wake word: ${if (event.text.isBlank()) "nothing was asked" else "passing on what was asked"}")
                                     state.value = state.value.copy(listening = false)
                                     if (event.text.isNotBlank()) say(event.text)
                                 }
                                 null -> Unit
                             }
                             if (next.transcript is Transcript.Final) {
+                                if (event == null) heardAfterGreeting(next.transcript.text)?.let { Log.d(TAG, "Wake word: after a greeting it heard \"$it\", not a name it answers to") }
                                 failures = 0
                                 if (state.value.problem != null) state.value = state.value.copy(problem = null)
                                 break@utterance
                             }
                         }
                         is Heard.Failed -> {
-                            matcher = WakeWordMatcher()
+                            val stillWaiting = next.quiet && SystemClock.elapsedRealtime() - wokeAtMs < FOLLOW_UP_MS
+                            if (!stillWaiting) matcher = WakeWordMatcher()
                             val missingLanguage = next.error in LANGUAGE_ERRORS
                             if (missingLanguage) withContext(Dispatchers.Main) { fetchLanguage(recognizer) }
                             if (missingLanguage) Log.i(TAG, "Wake word: the phone has no speech pack for ${language ?: "its language"} yet")
                             state.value = state.value.copy(
-                                listening = false,
+                                listening = state.value.listening && stillWaiting,
                                 problem = packProblem(language).takeIf { missingLanguage },
                             )
                             failures = if (next.quiet) 0 else failures + 1
@@ -150,9 +164,22 @@ class WakeWordListener(
                 }
             }
         } finally {
+            muteBeeps(false)
             state.value = state.value.copy(listening = false, micOpen = false)
             withContext(Dispatchers.Main + NonCancellable) { recognizer.destroy() }
         }
+    }
+
+    /**
+     * The phone's recogniser plays a beep on the notification stream each time it starts and stops, which
+     * is every few seconds here, so that stream stays muted while this listens.
+     */
+    private fun muteBeeps(muted: Boolean) {
+        context.getSystemService(AudioManager::class.java).adjustStreamVolume(
+            AudioManager.STREAM_NOTIFICATION,
+            if (muted) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE,
+            0,
+        )
     }
 
     private fun create(): SpeechRecognizer =
@@ -263,6 +290,9 @@ class WakeWordListener(
         const val LANGUAGE_RETRY_MS = 60_000L
         const val TAG = "Cathode"
         const val PACK_CHECK_MS = 20_000L
+
+        /** How long after its name alone a quiet stretch still leaves it waiting for the request. */
+        const val FOLLOW_UP_MS = 8_000L
 
         /** A request the phone's speech service dropped is made again after five minutes. */
         const val ASK_AGAIN_CHECKS = 15

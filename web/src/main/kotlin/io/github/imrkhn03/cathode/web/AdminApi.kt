@@ -24,7 +24,11 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.route
+import io.ktor.utils.io.jvm.javaio.toInputStream
 import io.ktor.utils.io.readRemaining
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.io.readByteArray
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -156,6 +160,15 @@ internal class AdminApi(
         secured(HttpMethod.Post, "/update/install") {
             call.result(hooks.installUpdate())
         }
+        secured(HttpMethod.Post, "/tv-build") {
+            val upload = call.file(limits.maxAppUploadBytes) ?: return@secured
+            try {
+                if (upload.length() == 0L) return@secured call.fail(HttpStatusCode.BadRequest, "The file is empty")
+                call.result(hooks.installTvBuild(upload, replace = call.request.queryParameters["replace"] == "1"))
+            } finally {
+                upload.delete()
+            }
+        }
     }
 
     /** Reachable before sign-in. The Origin check on every POST is what keeps other sites out. */
@@ -217,6 +230,30 @@ internal class AdminApi(
             return null
         }
         return read
+    }
+
+    /** An app is too large to hold in memory, so its upload goes straight to a file the caller deletes. */
+    private suspend fun ApplicationCall.file(max: Long): File? {
+        val declared = request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+        val upload = if (declared != null && declared > max) null else withContext(Dispatchers.IO) {
+            val target = File.createTempFile("upload", ".bin")
+            val whole = receiveChannel().toInputStream().use { body ->
+                target.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (total <= max) {
+                        val read = body.read(buffer)
+                        if (read < 0) return@use true
+                        out.write(buffer, 0, read)
+                        total += read
+                    }
+                    false
+                }
+            }
+            if (whole) target else null.also { target.delete() }
+        }
+        if (upload == null) fail(HttpStatusCode.PayloadTooLarge, "That is too large")
+        return upload
     }
 
     @Serializable

@@ -1,6 +1,7 @@
 package io.github.imrkhn03.cathode.web
 
 import io.github.imrkhn03.cathode.pairing.DeviceRole
+import java.io.File
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -28,6 +29,12 @@ interface WebHooks {
     suspend fun checkForUpdate(): UpdateStatus
 
     suspend fun installUpdate(): HookResult
+
+    /**
+     * [file] is an app's TV build, or a bundle of its parts, that the owner uploaded. It is deleted when this
+     * returns. With [replace] the installed app may be removed to make way for an older version.
+     */
+    suspend fun installTvBuild(file: File, replace: Boolean): HookResult
 
     suspend fun reboot(): Boolean
 

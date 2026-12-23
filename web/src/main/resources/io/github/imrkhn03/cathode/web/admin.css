@@ -23,3 +23,4 @@ a.button {
   border: 1px solid var(--edge); background: var(--bg); color: var(--ivory); font-weight: 600; text-decoration: none;
 }
 .list li small { display: block; color: var(--quiet); }
+input[type="checkbox"] { width: auto; min-height: 0; margin: 0 8px 0 0; padding: 0; vertical-align: middle; }

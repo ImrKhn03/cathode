@@ -52,14 +52,14 @@ Play Store from the TV: **Settings → Accounts → Add a Google account**.
 With the scripts:
 
 ```bash
-adb install cathode-tv-0.1.4.apk
+adb install cathode-tv-0.1.5.apk
 scripts/provision.sh
 ```
 
 Or the same thing by hand:
 
 ```bash
-adb install cathode-tv-0.1.4.apk
+adb install cathode-tv-0.1.5.apk
 adb shell dpm set-device-owner io.github.imrkhn03.cathode/.AdminReceiver
 adb shell pm grant io.github.imrkhn03.cathode android.permission.WRITE_SECURE_SETTINGS
 adb shell pm grant io.github.imrkhn03.cathode android.permission.CHANGE_CONFIGURATION
@@ -96,6 +96,14 @@ own assistant, Gemini on most phones, over whatever is on. Gemini uses the Googl
 you to accept its terms the first time, and listens through the TV phone's microphone. It leaves a few seconds
 after it has changed what the TV shows or plays, and after half a minute when it only answered. With the wake
 word switched on, "Hey Gemini" opens it too.
+
+A Bluetooth mouse paired under Settings → Bluetooth moves a cursor on the TV. With the helper running its
+movement, left button and wheel reach apps as real mouse events; without it they are imitated with finger
+strokes, which is coarser. Right-click is Back and middle-click is Home either way.
+
+While the helper runs and YouTube is set to its TV page (Settings → Playback), a video or search that Gemini or
+any other app sends to the phone's YouTube app is stopped and opened on the TV page instead. For this the helper
+watches which app screens start, the way `adb shell am monitor` does, and lets everything else through.
 
 ## 5. Plug it in
 

@@ -58,8 +58,39 @@ class WakeWordTest {
     }
 
     @Test
-    fun `the wake phrase alone gives an empty command`() {
-        assertEquals(listOf(WakeEvent.Woke, WakeEvent.Command("")), eventsFor(Transcript.Partial("hey cathode"), Transcript.Final("hey cathode")))
+    fun `the name said alone waits for the command in the next sentence`() {
+        val events = eventsFor(
+            Transcript.Partial("hey cathode"),
+            Transcript.Final("hey cathode"),
+            Transcript.Partial("pause the"),
+            Transcript.Final("pause the movie"),
+        )
+        assertEquals(listOf(WakeEvent.Woke, WakeEvent.Command("pause the movie")), events)
+    }
+
+    @Test
+    fun `the name alone wakes it when the recogniser only gives the whole sentence`() {
+        assertEquals(
+            listOf(WakeEvent.Woke, WakeEvent.Command("go home")),
+            eventsFor(Transcript.Final("Hey Cathode."), Transcript.Final("go home")),
+        )
+    }
+
+    @Test
+    fun `the name said again while it waits does not become the command`() {
+        val events = eventsFor(Transcript.Final("hey cathode"), Transcript.Final("hey cathode"), Transcript.Final("hey cathode mute"))
+        assertEquals(listOf(WakeEvent.Woke, WakeEvent.Command("mute")), events)
+    }
+
+    @Test
+    fun `it waits for one sentence only`() {
+        val events = eventsFor(Transcript.Final("hey cathode"), Transcript.Final("volume up"), Transcript.Final("what a film"))
+        assertEquals(listOf(WakeEvent.Woke, WakeEvent.Command("volume up")), events)
+    }
+
+    @Test
+    fun `silence after the name ends the wait with nothing to do`() {
+        assertEquals(listOf(WakeEvent.Woke, WakeEvent.Command("")), eventsFor(Transcript.Final("hey cathode"), Transcript.Final("")))
     }
 
     @Test
@@ -86,6 +117,19 @@ class WakeWordTest {
     @Test
     fun `a recogniser that only gives final transcripts still works`() {
         assertEquals(listOf<WakeEvent>(WakeEvent.Command("go home")), eventsFor(Transcript.Final("hey kathode go home")))
+    }
+
+    @Test
+    fun `a greeting followed by something else is reported as the two words heard`() {
+        assertEquals("cat hold", heardAfterGreeting("so hey cat hold pause the movie"))
+        assertEquals("jude", heardAfterGreeting("Hey Jude."))
+    }
+
+    @Test
+    fun `speech with no clear greeting reports nothing`() {
+        assertNull(heardAfterGreeting("pause the movie"))
+        assertNull(heardAfterGreeting("he took a train"))
+        assertNull(heardAfterGreeting("hey"))
     }
 
     private fun eventsWithAssistant(vararg transcripts: Transcript): List<WakeEvent> {
@@ -127,6 +171,14 @@ class WakeWordTest {
         for (heard in listOf("hey german", "gemini is a star sign", "hey there")) {
             assertEquals(heard, emptyList<WakeEvent>(), eventsWithAssistant(Transcript.Final(heard)))
         }
+    }
+
+    @Test
+    fun `the assistant can be called while Cathode waits for its command`() {
+        assertEquals(
+            listOf(WakeEvent.Woke, WakeEvent.Assistant),
+            eventsWithAssistant(Transcript.Final("hey cathode"), Transcript.Final("hey gemini")),
+        )
     }
 
     @Test

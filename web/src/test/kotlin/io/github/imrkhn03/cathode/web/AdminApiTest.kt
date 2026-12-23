@@ -14,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AdminApiTest {
-    private val stage = Stage()
+    private val stage = Stage(WebLimits(passCheckMs = 20, maxAppUploadBytes = 4_096))
     private var cookie = ""
     private var csrf = ""
 
@@ -42,7 +42,7 @@ class AdminApiTest {
         "GET" to "/session", "POST" to "/signout", "GET" to "/status", "GET" to "/remotes", "DELETE" to "/remotes/r1",
         "GET" to "/passes", "POST" to "/passes", "DELETE" to "/passes/x", "DELETE" to "/passes", "GET" to "/apps",
         "POST" to "/launch", "POST" to "/key", "POST" to "/call", "POST" to "/power", "POST" to "/adapter",
-        "GET" to "/backup", "POST" to "/backup", "GET" to "/update", "POST" to "/update/install",
+        "GET" to "/backup", "POST" to "/backup", "GET" to "/update", "POST" to "/update/install", "POST" to "/tv-build",
     )
 
     @Test
@@ -224,6 +224,20 @@ class AdminApiTest {
         assertEquals(422, install.status)
         assertEquals("Nothing downloaded", install.json().getValue("message").jsonPrimitive.content)
         assertEquals(1, stage.hooks.installs)
+    }
+
+    @Test
+    fun `a TV build is handed to the hooks as a file, with whether to replace the app`() {
+        signIn()
+        val plain = send("POST", "/tv-build", "apk-bytes")
+        assertEquals(200, plain.status)
+        assertEquals("Installing", plain.json().getValue("message").jsonPrimitive.content)
+        assertEquals(200, send("POST", "/tv-build?replace=1", "older-apk").status)
+        assertEquals(listOf("apk-bytes" to false, "older-apk" to true), stage.hooks.tvBuilds.toList())
+        assertEquals(400, send("POST", "/tv-build", "").status)
+        assertEquals(413, send("POST", "/tv-build", "x".repeat(5_000)).status)
+        assertEquals(2, stage.hooks.tvBuilds.size)
+        assertEquals(emptyList<String>(), stage.hooks.tvBuildFiles.filter { it.exists() }.map { it.name })
     }
 
     @Test

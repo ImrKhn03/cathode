@@ -14,6 +14,7 @@ import io.github.imrkhn03.cathode.pairing.Permission
 import io.github.imrkhn03.cathode.protocol.ErrorCode
 import io.github.imrkhn03.cathode.stick.StickRuntime
 import io.github.imrkhn03.cathode.stick.store.StickInstaller
+import io.github.imrkhn03.cathode.stick.store.TvBuilds
 import io.github.imrkhn03.cathode.web.AdminAccess
 import io.github.imrkhn03.cathode.web.AdminPrompt
 import io.github.imrkhn03.cathode.web.DEFAULT_WEB_PORT
@@ -195,6 +196,8 @@ class StickWeb internal constructor(
                 HookResult(false, "The update is not signed by the same key as this app")
             }
         }
+
+        override suspend fun installTvBuild(file: File, replace: Boolean): HookResult = TvBuilds(context, runtime).install(file, replace)
 
         override suspend fun reboot(): Boolean = this@StickWeb.reboot()
     }

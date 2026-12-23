@@ -28,7 +28,7 @@ class InputEngine {
     /** The field [page] says it is showing, such as its search box. */
     val pageField = MutableStateFlow<Event.TextField?>(null)
 
-    fun press(key: RemoteKey): Boolean = CathodeAccessibilityService.instance?.press(key) ?: false
+    fun press(key: RemoteKey, displayId: Int): Boolean = CathodeAccessibilityService.instance?.press(key, displayId) ?: false
 
     fun type(text: String): Boolean =
         CathodeIme.instance?.commit(text) == true ||

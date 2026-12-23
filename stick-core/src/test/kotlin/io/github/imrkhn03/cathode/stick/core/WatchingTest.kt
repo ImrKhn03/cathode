@@ -128,4 +128,25 @@ class WatchingTest {
         assertNull(youTubeTvVideoId("https://www.youtube.com/tv#/browse"))
         assertNull(youTubeTvVideoId("https://evil.example/tv#/watch?v=aqz-KE-bpKQ"))
     }
+
+    @Test
+    fun `a video another app sends to the phone's YouTube app is caught for the TV page`() {
+        val video = "http://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        assertEquals(video, youTubeLinkToCatch(YOUTUBE_PACKAGE, video))
+        val search = "https://www.youtube.com/results?search_query=lofi+hip+hop"
+        assertEquals(search, youTubeLinkToCatch(YOUTUBE_PACKAGE, search))
+    }
+
+    @Test
+    fun `the phone's YouTube app opens as usual when the TV page has nothing to show for it`() {
+        assertNull(youTubeLinkToCatch(YOUTUBE_PACKAGE, null))
+        assertNull(youTubeLinkToCatch(YOUTUBE_PACKAGE, "https://www.youtube.com/@somechannel"))
+        assertNull(youTubeLinkToCatch(YOUTUBE_PACKAGE, "https://accounts.google.com/signin"))
+    }
+
+    @Test
+    fun `a YouTube link opened in any other app is left alone`() {
+        assertNull(youTubeLinkToCatch("io.github.imrkhn03.cathode", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertNull(youTubeLinkToCatch("com.android.chrome", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+    }
 }

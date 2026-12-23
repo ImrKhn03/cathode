@@ -45,6 +45,13 @@ fun youTubeTvUrl(link: String): String? {
     }
 }
 
+/**
+ * The link to take from the phone's YouTube app when something else, such as the phone's assistant, starts
+ * it with one. Null leaves the start alone: another app, no link, or a link the TV page cannot show.
+ */
+fun youTubeLinkToCatch(packageName: String, link: String?): String? =
+    link?.takeIf { packageName == YOUTUBE_PACKAGE && youTubeTvUrl(it) != null }
+
 /** YouTube's own link for searching it, which [youTubeTvUrl] turns into the TV page's search. */
 fun youTubeSearchLink(query: String): String = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8")
 

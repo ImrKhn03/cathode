@@ -275,6 +275,7 @@ class StickFeatures internal constructor(context: Context, private val runtime: 
         keep("web", Dispatchers.Default) { web.serve() }
         keep("shell", Dispatchers.Default) { runtime.shell.run() }
         keep("phone-assistant", Dispatchers.Default) { runtime.assistant.run() }
+        keep("caught-links", Dispatchers.Default) { runtime.caughtLinks.run() }
         keep("listen") { listen.run() }
         keep("camera", Dispatchers.Default) { camera.run() }
         keep("calendar") { nudges.run() }

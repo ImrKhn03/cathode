@@ -1,16 +1,13 @@
 package io.github.imrkhn03.cathode.tv.overlay
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.animation.core.LinearEasing
-import android.os.SystemClock
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
@@ -47,8 +44,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,8 +79,8 @@ import io.github.imrkhn03.cathode.design.TvGlyph
 import io.github.imrkhn03.cathode.design.TvIcon
 import io.github.imrkhn03.cathode.design.glass
 import io.github.imrkhn03.cathode.stick.StickRuntime
-import io.github.imrkhn03.cathode.stick.core.Cursor
 import io.github.imrkhn03.cathode.stick.core.percentOf
+import io.github.imrkhn03.cathode.stick.input.PointerController
 import io.github.imrkhn03.cathode.stick.overlay.VolumeLevel
 import io.github.imrkhn03.cathode.tv.PairingOverlay
 import io.github.imrkhn03.cathode.vision.GestureState
@@ -94,7 +94,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 internal fun OverlayContent(stick: StickRuntime) {
-    val cursor by stick.pointer.cursor.collectAsState()
     val selected by stick.focus.shown.collectAsState()
     val volume by stick.osd.volume.collectAsState()
     val request by stick.pairing.request.collectAsState()
@@ -151,7 +150,7 @@ internal fun OverlayContent(stick: StickRuntime) {
             exit = fadeOut(tween(300)),
             modifier = Modifier.align(Alignment.TopStart).padding(top = 30.dp, start = 36.dp),
         ) { SensorBadge(it) }
-        Pointer(cursor)
+        Pointer(stick.pointer)
     }
 }
 
@@ -316,7 +315,9 @@ private fun Ripples() {
 }
 
 @Composable
-private fun Pointer(cursor: Cursor?) {
+private fun Pointer(pointer: PointerController) {
+    val cursor by pointer.cursor.collectAsState()
+    val exact by pointer.followsMouse.collectAsState()
     val spot = remember { Animatable(cursor?.let { Offset(it.x, it.y) } ?: Offset(0.5f, 0.5f), Offset.VectorConverter) }
     val shown by animateFloatAsState(
         targetValue = if (cursor != null) 1f else 0f,
@@ -330,7 +331,7 @@ private fun Pointer(cursor: Cursor?) {
         val sinceLast = now - movedAt
         movedAt = now
         when {
-            shown < 0.05f -> spot.snapTo(target)
+            exact || shown < 0.05f -> spot.snapTo(target)
             // A hand seen by the camera moves the cursor only a few times a second. Travelling to each reading
             // over the time until the next one is due turns those steps into one steady glide.
             sinceLast in SPARSE_MOVES_MS -> spot.animateTo(target, tween(sinceLast.toInt(), easing = LinearEasing))
@@ -341,7 +342,8 @@ private fun Pointer(cursor: Cursor?) {
     val shadow = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     Canvas(Modifier.fillMaxSize()) {
         val unit = 1.3.dp.toPx()
-        val tip = Offset(spot.value.x * (size.width - 1f), spot.value.y * (size.height - 1f))
+        val at = cursor?.takeIf { exact }?.let { Offset(it.x, it.y) } ?: spot.value
+        val tip = Offset(at.x * (size.width - 1f), at.y * (size.height - 1f))
         val arrow = arrowPath(unit)
         val rounded = PathEffect.cornerPathEffect(1.6f * unit)
         val opacity = shown.coerceIn(0f, 1f)

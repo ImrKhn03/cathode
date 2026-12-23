@@ -77,6 +77,7 @@ data class WebLimits(
     val maxSockets: Int = 48,
     val maxSocketsPerPass: Int = 8,
     val maxUploadBytes: Int = 8 * 1024 * 1024,
+    val maxAppUploadBytes: Long = 400L * 1024 * 1024,
 )
 
 /**

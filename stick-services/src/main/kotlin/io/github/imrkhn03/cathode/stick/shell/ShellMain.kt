@@ -3,6 +3,7 @@ package io.github.imrkhn03.cathode.stick.shell
 import android.annotation.SuppressLint
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -20,10 +21,12 @@ import io.github.imrkhn03.cathode.stick.core.assistantPackage
 import io.github.imrkhn03.cathode.stick.core.assistantPlace
 import io.github.imrkhn03.cathode.stick.core.gamepadReport
 import io.github.imrkhn03.cathode.stick.core.openTasks
+import io.github.imrkhn03.cathode.stick.core.panelStrays
 import io.github.imrkhn03.cathode.stick.core.tcpOwnerUid
 import io.github.imrkhn03.cathode.stick.core.uhidCreate2
 import io.github.imrkhn03.cathode.stick.core.uhidDestroy
 import io.github.imrkhn03.cathode.stick.core.uhidInput2
+import io.github.imrkhn03.cathode.stick.core.youTubeLinkToCatch
 import java.io.File
 import java.io.FileDescriptor
 import java.io.IOException
@@ -31,6 +34,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
@@ -43,6 +47,12 @@ import kotlin.system.exitProcess
 object ShellMain {
     private val pads = ConcurrentHashMap<Int, FileDescriptor>()
     private val uids = ConcurrentHashMap<String, Int>()
+    private val caughtLinks = LinkedBlockingQueue<String>()
+    private var startWatcher: StartWatcher? = null
+    private val mouse by lazy { MouseInjector() }
+
+    @Volatile
+    private var linksWantedUntilMs = 0L
     private lateinit var packageName: String
     private var allowedUid = -1
 
@@ -91,10 +101,14 @@ object ShellMain {
             is ShellRequest.DisplayMode -> setDisplayMode(request)
             is ShellRequest.AllowCapture ->
                 if (request.packageName != packageName) ShellReply(false, "Only Cathode itself") else run(listOf("appops", "set", packageName, "PROJECT_MEDIA", "allow"))
+            is ShellRequest.CarryToTv -> carryToTv(request)
             ShellRequest.AssistantApp -> assistantApp()?.let { ShellReply(true, it) } ?: ShellReply(false, NO_ASSISTANT)
             is ShellRequest.Assistant -> showAssistant(request.displayId)
             is ShellRequest.AssistantCheck -> ShellReply(true, checkAssistant(request.taskId).wire())
             is ShellRequest.AssistantDismiss -> dismissAssistant(request.taskId)
+            ShellRequest.YouTubeLink -> nextYouTubeLink()
+            is ShellRequest.Mouse ->
+                if (mouse.play(request)) ShellReply(true) else ShellReply(false, "Android refused the mouse event")
             is ShellRequest.Gamepad -> {
                 val pad = pads[request.slot] ?: openPad(request.slot).also { opened += request.slot }
                 val packet = uhidInput2(gamepadReport(request.state))
@@ -115,6 +129,23 @@ object ShellMain {
         ShellReply(false, e.message)
     } catch (e: IllegalArgumentException) {
         ShellReply(false, e.message)
+    }
+
+    private fun nextYouTubeLink(): ShellReply {
+        val now = SystemClock.elapsedRealtime()
+        synchronized(caughtLinks) {
+            if (startWatcher == null) startWatcher = StartWatcher(::allowStart).also { it.install() }
+            if (now > linksWantedUntilMs) caughtLinks.clear()
+            linksWantedUntilMs = now + LINK_WAIT_MS + LINKS_WANTED_MS
+        }
+        return ShellReply(true, caughtLinks.poll(LINK_WAIT_MS, TimeUnit.MILLISECONDS))
+    }
+
+    private fun allowStart(startedPackage: String, link: String?): Boolean {
+        if (SystemClock.elapsedRealtime() > linksWantedUntilMs) return true
+        val caught = youTubeLinkToCatch(startedPackage, link) ?: return true
+        caughtLinks.offer(caught)
+        return false
     }
 
     private fun openPad(slot: Int): FileDescriptor {
@@ -226,6 +257,12 @@ object ShellMain {
         return ShellReply(false, "The assistant did not open")
     }
 
+    private fun carryToTv(request: ShellRequest.CarryToTv): ShellReply {
+        val strays = panelStrays(openTasks(), request.guardPackage, request.displayId)
+        for (stray in strays) run(listOf("am", "display", "move-stack", stray.toString(), request.displayId.toString()))
+        return ShellReply(true, strays.size.toString())
+    }
+
     private fun checkAssistant(taskId: Int): AssistantReport {
         val open = openTasks()
         val task = open.firstOrNull { it.id == taskId && it.visible } ?: return AssistantReport(AssistantState.GONE, null)
@@ -286,6 +323,10 @@ object ShellMain {
     private const val ASSISTANT_LOOK_MS = 300L
     private const val NO_ASSISTANT = "This phone has no assistant"
     private const val NO_UID = -1
+    private const val LINK_WAIT_MS = 8_000L
+
+    /** How long after the app last asked a link is still caught, so one is not missed between two asks. */
+    private const val LINKS_WANTED_MS = 5_000L
 }
 
 /** The flag's value is fixed by Linux; Android only named it in API 27. */

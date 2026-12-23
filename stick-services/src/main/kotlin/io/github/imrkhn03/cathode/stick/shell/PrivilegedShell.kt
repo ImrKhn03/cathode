@@ -43,6 +43,12 @@ class PrivilegedShell internal constructor(
 
     val panelOffWithMonitor: Flow<Boolean> = store.data.map { it[SystemStore.PANEL_OFF] ?: true }
 
+    /** Moves what opened over the guard on the phone's dark panel to the TV. Returns how many screens moved. */
+    suspend fun carryToTv(): Int {
+        val reply = client.send(ShellRequest.CarryToTv(displays.targetDisplayId(), context.packageName))
+        return reply?.takeIf { it.ok }?.detail?.toIntOrNull() ?: 0
+    }
+
     suspend fun setPanelOffWithMonitor(on: Boolean) = store.put(SystemStore.PANEL_OFF, on)
 
     /** Lets the app capture the TV's sound for private listening and subtitles; false without the shell. */
