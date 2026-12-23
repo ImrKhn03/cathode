@@ -35,6 +35,11 @@ the monitor at its own resolution and the phone's screen can stay off.
 | ![Settings](docs/screenshots/tv-settings.jpg) | ![Ambient mode](docs/screenshots/tv-ambient.jpg) |
 | **Settings**: the whole phone, driven by the remote | **Ambient**: art and the time when the TV is idle |
 
+<p align="center">
+  <img src="docs/screenshots/tv-gemini.jpg" alt="Gemini open over the TV's Home screen" width="860">
+</p>
+<p align="center"><b>Gemini</b>: the phone's own assistant, over whatever is on</p>
+
 ### The remote
 
 | | | | | |
