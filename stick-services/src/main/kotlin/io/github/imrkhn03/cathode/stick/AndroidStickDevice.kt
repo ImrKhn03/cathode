@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.combine
 
 class AndroidStickDevice(private val context: Context, private val runtime: StickRuntime) : StickDevice {
     private var lastHomeAt = 0L
@@ -59,7 +60,8 @@ class AndroidStickDevice(private val context: Context, private val runtime: Stic
     @Volatile
     private var prefs: StickPrefs? = null
 
-    override val textFields: Flow<Event.TextField> get() = CathodeIme.field
+    override val textFields: Flow<Event.TextField>
+        get() = combine(CathodeIme.field, runtime.input.pageField) { system, page -> page?.takeUnless { system.focused } ?: system }
 
     override val statusChanges: Flow<Unit> get() = changes
 

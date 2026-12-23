@@ -52,14 +52,14 @@ Play Store from the TV: **Settings → Accounts → Add a Google account**.
 With the scripts:
 
 ```bash
-adb install cathode-tv-0.1.3.apk
+adb install cathode-tv-0.1.4.apk
 scripts/provision.sh
 ```
 
 Or the same thing by hand:
 
 ```bash
-adb install cathode-tv-0.1.3.apk
+adb install cathode-tv-0.1.4.apk
 adb shell dpm set-device-owner io.github.imrkhn03.cathode/.AdminReceiver
 adb shell pm grant io.github.imrkhn03.cathode android.permission.WRITE_SECURE_SETTINGS
 adb shell pm grant io.github.imrkhn03.cathode android.permission.CHANGE_CONFIGURATION
@@ -81,14 +81,21 @@ again and skip every sign-in.
 
 ## 4. Optional: start the helper
 
-A small helper running with the shell's rights unlocks the **gamepad**, **display modes** and **sound capture**
-without questions on screen. Everything else works without it.
+A small helper running with the shell's rights unlocks the **gamepad**, **display modes**, **sound capture**
+without questions on screen, and **Gemini on the TV**. Everything else works without it.
 
 ```bash
 scripts/shell.sh
 ```
 
-The helper stops when the phone restarts. Run the script again after a restart if you use those features.
+The helper stops when the phone restarts. Run the script again after a restart if you use those features, and
+after updating Cathode.
+
+With the helper running, a sparkle button appears in the TV's top bar and on the remote. It opens the phone's
+own assistant, Gemini on most phones, over whatever is on. Gemini uses the Google account on the phone, asks
+you to accept its terms the first time, and listens through the TV phone's microphone. It leaves a few seconds
+after it has changed what the TV shows or plays, and after half a minute when it only answered. With the wake
+word switched on, "Hey Gemini" opens it too.
 
 ## 5. Plug it in
 
@@ -174,5 +181,6 @@ owner and the phone works as a normal phone again; you can then uninstall Cathod
 | The TV goes dark and a key on the remote does not bring it back | Update to 0.1.2 or newer: from then on any key wakes it |
 | The remote cannot find the TV | Both must be on the same Wi-Fi; type the TV's address under **Add by address** |
 | Gamepad, display modes or sound capture say the helper is not running | Run `scripts/shell.sh` again; it stops on every restart |
+| The Gemini button is missing | Run `scripts/shell.sh` again. The phone also needs an assistant set under Android's default apps |
 | "App blocked to protect your device" on a remote phone | Install `cathode-remote-….apk` there, not the TV app |
 | Want to know what this phone and monitor can do | Plug the monitor in and run `scripts/phase0.sh` |

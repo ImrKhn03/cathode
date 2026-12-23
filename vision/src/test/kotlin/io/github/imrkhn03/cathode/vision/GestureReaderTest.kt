@@ -33,6 +33,10 @@ class GestureReaderTest {
     private fun GestureReader.feed(fromMs: Long, toMs: Long, stepMs: Long = 50, sample: (Long) -> HandSample?): List<GestureEvent> =
         (fromMs..toMs step stepMs).flatMap { read(it, sample(it)) }
 
+    /** The hand held up and still for a moment before [atMs], the way a person raises it before a gesture. */
+    private fun GestureReader.raised(x: Float, y: Float = 0.4f, shape: HandShape = HandShape.OTHER, atMs: Long = 0): GestureReader =
+        apply { feed(atMs - 300, atMs - 50) { hand(x, y, shape) } }
+
     @Test
     fun `holding an open palm still plays or pauses once`() {
         val reader = GestureReader()
@@ -57,10 +61,39 @@ class GestureReaderTest {
         val reader = GestureReader()
         val first = reader.feed(0, 800) { hand(1f, 0.4f) }
         val tooSoon = reader.feed(850, 900) { hand(1f, 0.4f, HandShape.FIST) } + reader.feed(950, 1_700) { hand(1f, 0.4f) }
-        val later = reader.feed(1_750, 1_800) { hand(1f, 0.4f, HandShape.FIST) } + reader.feed(1_850, 2_700) { hand(1f, 0.4f) }
+        val later = reader.feed(1_750, 2_350) { hand(1f, 0.4f, HandShape.FIST) } + reader.feed(2_400, 3_300) { hand(1f, 0.4f) }
         assertEquals(listOf(GestureEvent.PlayPause), first)
         assertTrue(tooSoon.isEmpty())
         assertEquals(listOf(GestureEvent.PlayPause), later)
+    }
+
+    @Test
+    fun `a palm the camera misreads for a moment while it is held up does not toggle twice`() {
+        val reader = GestureReader()
+        val first = reader.feed(0, 800) { hand(1f, 0.4f) }
+        val after = reader.feed(850, 850) { hand(1f, 0.4f, HandShape.OTHER) } + reader.feed(900, 4_000) { hand(1f, 0.4f) }
+        assertEquals(listOf(GestureEvent.PlayPause), first)
+        assertTrue("it toggled again: $after", after.isEmpty())
+    }
+
+    @Test
+    fun `a palm left up after a sweep does not pause`() {
+        val reader = GestureReader().raised(0.4f, shape = HandShape.OPEN_PALM)
+        val sweep = reader.feed(0, 400, stepMs = 100) { t -> hand(0.4f + 2 * palm * t / 400f, 0.4f) }
+        val leftUp = reader.feed(500, 4_000, stepMs = 100) { hand(0.4f + 2 * palm, 0.4f) }
+        assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.LEFT)), sweep)
+        assertTrue("it also did $leftUp", leftUp.isEmpty())
+    }
+
+    @Test
+    fun `another hand takes its own time to pause`() {
+        val reader = GestureReader()
+        val first = (0L..500L step 50).flatMap { reader.read(it, hand(1f, 0.4f), handId = 1) }
+        val second = (550L..1_000L step 50).flatMap { reader.read(it, hand(1.3f, 0.4f), handId = 2) }
+        val held = (1_050L..1_400L step 50).flatMap { reader.read(it, hand(1.3f, 0.4f), handId = 2) }
+        assertTrue(first.isEmpty())
+        assertTrue("the second hand paused after ${second.size} looks", second.isEmpty())
+        assertEquals(listOf(GestureEvent.PlayPause), held)
     }
 
     @Test
@@ -72,21 +105,35 @@ class GestureReaderTest {
 
     @Test
     fun `a quick sweep to the viewer's right skips forward`() {
-        val reader = GestureReader()
+        val reader = GestureReader().raised(1.2f)
         val events = reader.feed(0, 400) { hand(1.2f - it / 1_000f, 0.4f, HandShape.OTHER) }
         assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.RIGHT)), events)
     }
 
     @Test
     fun `a mirrored picture flips which way a sweep goes`() {
-        val reader = GestureReader(mirrored = true)
+        val reader = GestureReader(mirrored = true).raised(1.2f)
         val events = reader.feed(0, 400) { hand(1.2f - it / 1_000f, 0.4f, HandShape.OTHER) }
         assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.LEFT)), events)
     }
 
     @Test
-    fun `a fast sweep the camera only catches at its start and its end still skips`() {
+    fun `a hand that comes into view already moving is not a sweep`() {
+        val passing = GestureReader().feed(0, 600) { hand(1.2f - it / 1_000f, 0.4f, HandShape.OTHER) }
+        assertTrue("it was read as $passing", passing.isEmpty())
+    }
+
+    @Test
+    fun `the camera switching to the other hand is not a sweep`() {
         val reader = GestureReader()
+        val one = (0L..400L step 100).flatMap { reader.read(it, hand(0.4f, 0.4f, HandShape.OTHER), handId = 1) }
+        val other = (500L..1_200L step 100).flatMap { reader.read(it, hand(0.4f + 4 * palm, 0.4f, HandShape.OTHER), handId = 2) }
+        assertTrue("it was read as ${one + other}", (one + other).isEmpty())
+    }
+
+    @Test
+    fun `a fast sweep the camera only catches at its start and its end still skips`() {
+        val reader = GestureReader().raised(0.8f)
         val blurred = setOf(100L, 200L)
         val events = reader.feed(0, 300, stepMs = 100) { t -> if (t in blurred) null else hand(0.8f - 2 * palm * t / 300f, 0.4f, HandShape.OTHER) }
         assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.RIGHT)), events)
@@ -94,8 +141,8 @@ class GestureReaderTest {
 
     @Test
     fun `a sweep needs about two palms of travel, and a small movement is not one`() {
-        val twoPalms = GestureReader().feed(0, 400, stepMs = 100) { t -> hand(0.8f - 2 * palm * t / 400f, 0.4f, HandShape.OTHER) }
-        val onePalm = GestureReader().feed(0, 400, stepMs = 100) { t -> hand(0.8f - palm * t / 400f, 0.4f, HandShape.OTHER) }
+        val twoPalms = GestureReader().raised(0.8f).feed(0, 400, stepMs = 100) { t -> hand(0.8f - 2 * palm * t / 400f, 0.4f, HandShape.OTHER) }
+        val onePalm = GestureReader().raised(0.8f).feed(0, 400, stepMs = 100) { t -> hand(0.8f - palm * t / 400f, 0.4f, HandShape.OTHER) }
         assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.RIGHT)), twoPalms)
         assertTrue(onePalm.isEmpty())
     }
@@ -103,43 +150,67 @@ class GestureReaderTest {
     @Test
     fun `a sweep across the body is still caught when the hand goes unseen for half a second on the way`() {
         val unseen = setOf(200L, 300L, 400L, 500L)
-        val events = GestureReader().feed(0, 600, stepMs = 100) { t -> if (t in unseen) null else hand(0.4f + 2 * palm * t / 600f, 0.4f, HandShape.OTHER) }
+        val events = GestureReader().raised(0.4f).feed(0, 600, stepMs = 100) { t -> if (t in unseen) null else hand(0.4f + 2 * palm * t / 600f, 0.4f, HandShape.OTHER) }
         assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.LEFT)), events)
+    }
+
+    private fun sweepOut(reader: GestureReader): List<GestureEvent> =
+        reader.raised(0.4f).feed(0, 400, stepMs = 100) { t -> hand(0.4f + 2 * palm * t / 400f, 0.4f, HandShape.OTHER) }
+
+    private fun GestureReader.comeBack(fromMs: Long, overMs: Long = 400): Pair<List<GestureEvent>, List<SwipeDirection>> {
+        val ignored = mutableListOf<SwipeDirection>()
+        val events = (fromMs..fromMs + overMs step 100).flatMap { t ->
+            read(t, hand(0.4f + 2 * palm * (fromMs + overMs - t) / overMs.toFloat(), 0.4f, HandShape.OTHER)).also { ignoredReturn?.let(ignored::add) }
+        }
+        return events to ignored
     }
 
     @Test
     fun `the hand coming back after a sweep is not read as a sweep the other way`() {
         val reader = GestureReader()
-        val out = reader.feed(0, 400, stepMs = 100) { t -> hand(0.4f + 2 * palm * t / 400f, 0.4f, HandShape.OTHER) }
-        val ignored = mutableListOf<SwipeDirection>()
-        val back = (500..2_400 step 100).flatMap { t ->
-            val returned = (t - 1_300).coerceIn(0, 600) / 600f
-            reader.read(t.toLong(), hand(0.4f + 2 * palm * (1f - returned), 0.4f, HandShape.OTHER))
-                .also { reader.ignoredReturn?.let(ignored::add) }
-        }
+        val out = sweepOut(reader)
+        reader.feed(500, 1_200, stepMs = 100) { hand(0.4f + 2 * palm, 0.4f, HandShape.OTHER) }
+        val (back, ignored) = reader.comeBack(1_300)
         assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.LEFT)), out)
         assertTrue("the return was read as $back", back.isEmpty())
         assertEquals("and it says what it ignored", listOf(SwipeDirection.RIGHT), ignored)
     }
 
     @Test
-    fun `a sweep the other way counts once the hand has clearly stopped coming back`() {
+    fun `the hand coming back counts for nothing even after a long wait at the far side`() {
         val reader = GestureReader()
-        val out = reader.feed(0, 400, stepMs = 100) { t -> hand(0.4f + 2 * palm * t / 400f, 0.4f, HandShape.OTHER) }
-        reader.feed(500, 3_000, stepMs = 100) { hand(0.4f + 2 * palm, 0.4f, HandShape.OTHER) }
-        val back = reader.feed(3_100, 3_500, stepMs = 100) { t -> hand(0.4f + 2 * palm * (3_500 - t) / 400f, 0.4f, HandShape.OTHER) }
-        assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.LEFT)), out)
-        assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.RIGHT)), back)
+        sweepOut(reader)
+        reader.feed(500, 4_000, stepMs = 100) { hand(0.4f + 2 * palm, 0.4f, HandShape.OTHER) }
+        val (back, _) = reader.comeBack(4_100)
+        assertTrue("the return was read as $back", back.isEmpty())
+    }
+
+    @Test
+    fun `a sweep the other way counts once the hand is back where it began and still`() {
+        val reader = GestureReader()
+        sweepOut(reader)
+        reader.comeBack(500, overMs = 1_000)
+        reader.feed(1_600, 2_000, stepMs = 100) { hand(0.4f, 0.4f, HandShape.OTHER) }
+        val other = reader.feed(2_100, 2_500, stepMs = 100) { t -> hand(0.4f - 2 * palm * (t - 2_100) / 400f, 0.4f, HandShape.OTHER) }
+        assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.RIGHT)), other)
+    }
+
+    @Test
+    fun `a sweep the other way counts after the hand was lowered and raised again`() {
+        val reader = GestureReader()
+        sweepOut(reader)
+        reader.feed(500, 1_500, stepMs = 100) { null }
+        val other = reader.raised(0.4f + 2 * palm, atMs = 2_000).let { it.comeBack(2_000).first }
+        assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.RIGHT)), other)
     }
 
     @Test
     fun `a second sweep the same way counts as soon as the hand is back`() {
         val reader = GestureReader()
-        val sweep = { from: Long -> { t: Long -> hand(0.4f + 2 * palm * (t - from) / 400f, 0.4f, HandShape.OTHER) } }
-        val first = reader.feed(0, 400, stepMs = 100, sample = sweep(0))
-        reader.feed(500, 1_000, stepMs = 100) { t -> hand(0.4f + 2 * palm * (1_000 - t) / 500f, 0.4f, HandShape.OTHER) }
+        val first = sweepOut(reader)
+        reader.comeBack(500, overMs = 500)
         reader.feed(1_100, 1_900, stepMs = 100) { hand(0.4f, 0.4f, HandShape.OTHER) }
-        val second = reader.feed(2_000, 2_400, stepMs = 100, sample = sweep(2_000))
+        val second = reader.feed(2_000, 2_400, stepMs = 100) { t -> hand(0.4f + 2 * palm * (t - 2_000) / 400f, 0.4f, HandShape.OTHER) }
         assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.LEFT)), first)
         assertEquals(listOf(GestureEvent.Swipe(SwipeDirection.LEFT)), second)
     }
@@ -221,7 +292,7 @@ class GestureReaderTest {
     fun `with only pointing switched on a held palm and a sweep do nothing`() {
         val reader = GestureReader().also { it.palmGestures = false }
         assertTrue(reader.feed(0, 2_000) { hand(1f, 0.4f) }.isEmpty())
-        assertTrue(GestureReader().also { it.palmGestures = false }.feed(0, 400) { hand(1.2f - it / 1_000f, 0.4f, HandShape.OTHER) }.isEmpty())
+        assertTrue(GestureReader().also { it.palmGestures = false }.raised(1.2f).feed(0, 400) { hand(1.2f - it / 1_000f, 0.4f, HandShape.OTHER) }.isEmpty())
         val pointed = GestureReader().also { it.palmGestures = false }.feed(0, 1_000, stepMs = 100) { t -> hand(0.8f - 2 * palm * t / 1_000f, 0.4f, pinched = true) }
         assertTrue("the cursor still follows a pinch", pointed.across() > 0)
     }
@@ -236,12 +307,55 @@ class GestureReaderTest {
 
     @Test
     fun `a quick pinch in place clicks, a long or moving one does not`() {
-        val quick = GestureReader().let { it.feed(0, 200) { hand(1f, 0.4f, pinched = true) } + it.feed(250, 250) { hand(1f, 0.4f) } }
-        val long = GestureReader().let { it.feed(0, 700) { hand(1f, 0.4f, pinched = true) } + it.feed(750, 750) { hand(1f, 0.4f) } }
-        val dragged = GestureReader().let { it.feed(0, 300) { t -> hand(1f - t / 1_000f, 0.4f, pinched = true) } + it.feed(350, 350) { hand(0.65f, 0.4f) } }
-        assertEquals(GestureEvent.Click, quick.last())
+        val quick = GestureReader().raised(1f).let { it.feed(0, 200) { hand(1f, 0.4f, pinched = true) } + it.feed(250, 250) { hand(1f, 0.4f) } }
+        val long = GestureReader().raised(1f).let { it.feed(0, 700) { hand(1f, 0.4f, pinched = true) } + it.feed(750, 750) { hand(1f, 0.4f) } }
+        val dragged = GestureReader().raised(1f).let { it.feed(0, 300) { t -> hand(1f - t / 1_000f, 0.4f, pinched = true) } + it.feed(350, 350) { hand(0.65f, 0.4f) } }
+        assertEquals(listOf(GestureEvent.Click), quick.filter { it == GestureEvent.Click })
         assertTrue(long.none { it == GestureEvent.Click })
         assertTrue(dragged.none { it == GestureEvent.Click })
+    }
+
+    @Test
+    fun `a hand that comes into view with its fingers together does not click`() {
+        val reader = GestureReader()
+        val events = reader.feed(0, 200) { hand(1f, 0.4f, pinched = true) } + reader.feed(250, 250) { hand(1f, 0.4f) }
+        assertTrue("it clicked: $events", events.none { it == GestureEvent.Click })
+    }
+
+    @Test
+    fun `a pinch the camera sees open for one look is one click, not two`() {
+        val reader = GestureReader().raised(1f)
+        val events = reader.feed(0, 150) { hand(1f, 0.4f, pinched = true) } + reader.feed(200, 200) { hand(1f, 0.4f) } +
+            reader.feed(250, 350) { hand(1f, 0.4f, pinched = true) } + reader.feed(400, 400) { hand(1f, 0.4f) }
+        assertEquals(listOf(GestureEvent.Click), events.filter { it == GestureEvent.Click })
+    }
+
+    @Test
+    fun `fingers that close as the hand drops do not click`() {
+        val reader = GestureReader().raised(1f, shape = HandShape.OPEN_PALM)
+        val dropping = reader.feed(0, 150) { t -> hand(1f, 0.4f + 0.7f * palm * (t + 50) / 50f, pinched = true) } +
+            reader.feed(200, 200) { hand(1f, 0.4f + 4 * palm, HandShape.OTHER) }
+        assertTrue("it clicked: $dropping", dropping.none { it == GestureEvent.Click })
+    }
+
+    @Test
+    fun `fingers only count as apart again once they are clearly apart`() {
+        fun gap(share: Float): HandSample {
+            val points = MutableList(HandSample.HAND_LANDMARKS) { Point(1f, 0.4f - palm * 0.5f) }
+            points[0] = Point(1f, 0.4f)
+            points[9] = Point(1f, 0.4f - palm)
+            points[4] = Point(1f, 0.4f - palm * 1.3f)
+            points[8] = Point(1f + share * palm, 0.4f - palm * 1.3f)
+            return HandSample(HandShape.OTHER, points)
+        }
+        val reader = GestureReader()
+        reader.read(0, gap(0.2f))
+        reader.read(100, gap(0.38f))
+        assertTrue("a pinch that loosens a little is still a pinch", reader.state.pinching)
+        reader.read(200, gap(0.6f))
+        assertTrue(!reader.state.pinching)
+        reader.read(300, gap(0.38f))
+        assertTrue("and fingers that near each other a little are not one yet", !reader.state.pinching)
     }
 
     private companion object {

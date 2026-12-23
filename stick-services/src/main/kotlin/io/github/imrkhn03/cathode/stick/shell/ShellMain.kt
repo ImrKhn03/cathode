@@ -6,12 +6,20 @@ import android.os.IBinder
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import io.github.imrkhn03.cathode.stick.core.AssistantPlace
+import io.github.imrkhn03.cathode.stick.core.AssistantReport
+import io.github.imrkhn03.cathode.stick.core.AssistantState
 import io.github.imrkhn03.cathode.stick.core.GAMEPAD_DESCRIPTOR
+import io.github.imrkhn03.cathode.stick.core.OpenTask
 import io.github.imrkhn03.cathode.stick.core.SHELL_PORT
 import io.github.imrkhn03.cathode.stick.core.ShellReply
 import io.github.imrkhn03.cathode.stick.core.ShellRequest
 import io.github.imrkhn03.cathode.stick.core.ShellWire
+import io.github.imrkhn03.cathode.stick.core.assistantBusy
+import io.github.imrkhn03.cathode.stick.core.assistantPackage
+import io.github.imrkhn03.cathode.stick.core.assistantPlace
 import io.github.imrkhn03.cathode.stick.core.gamepadReport
+import io.github.imrkhn03.cathode.stick.core.openTasks
 import io.github.imrkhn03.cathode.stick.core.tcpOwnerUid
 import io.github.imrkhn03.cathode.stick.core.uhidCreate2
 import io.github.imrkhn03.cathode.stick.core.uhidDestroy
@@ -34,6 +42,7 @@ import kotlin.system.exitProcess
  */
 object ShellMain {
     private val pads = ConcurrentHashMap<Int, FileDescriptor>()
+    private val uids = ConcurrentHashMap<String, Int>()
     private lateinit var packageName: String
     private var allowedUid = -1
 
@@ -82,6 +91,10 @@ object ShellMain {
             is ShellRequest.DisplayMode -> setDisplayMode(request)
             is ShellRequest.AllowCapture ->
                 if (request.packageName != packageName) ShellReply(false, "Only Cathode itself") else run(listOf("appops", "set", packageName, "PROJECT_MEDIA", "allow"))
+            ShellRequest.AssistantApp -> assistantApp()?.let { ShellReply(true, it) } ?: ShellReply(false, NO_ASSISTANT)
+            is ShellRequest.Assistant -> showAssistant(request.displayId)
+            is ShellRequest.AssistantCheck -> ShellReply(true, checkAssistant(request.taskId).wire())
+            is ShellRequest.AssistantDismiss -> dismissAssistant(request.taskId)
             is ShellRequest.Gamepad -> {
                 val pad = pads[request.slot] ?: openPad(request.slot).also { opened += request.slot }
                 val packet = uhidInput2(gamepadReport(request.state))
@@ -185,10 +198,53 @@ object ShellMain {
         control
     }
 
-    private fun run(command: List<String>): ShellReply {
+    private fun assistantApp(): String? = assistantPackage(run(listOf("settings", "get", "secure", "assistant")).detail.orEmpty())
+
+    private fun openTasks(): List<OpenTask> = openTasks(run(listOf("am", "stack", "list"), MAX_LISTING).detail.orEmpty())
+
+    /** A phone opens its assistant on its own screen, which is dark here, so the assistant is moved to the TV's. */
+    private fun showAssistant(displayId: Int): ShellReply {
+        val app = assistantApp() ?: return ShellReply(false, NO_ASSISTANT)
+        for (shown in openTasks().filter { it.packageName == app && it.visible }) run(listOf("am", "stack", "remove", shown.id.toString()))
+        val pressed = run(listOf("input", "keyevent", "KEYCODE_ASSIST"))
+        if (!pressed.ok) return pressed
+        repeat(ASSISTANT_LOOKS) {
+            Thread.sleep(ASSISTANT_LOOK_MS)
+            val open = openTasks()
+            when (val place = assistantPlace(open, app, displayId)) {
+                AssistantPlace.OnTv -> {
+                    val shown = open.first { it.packageName == app && it.visible && it.displayId == displayId }
+                    return ShellReply(true, shown.id.toString())
+                }
+                is AssistantPlace.Elsewhere -> {
+                    val moved = run(listOf("am", "display", "move-stack", place.taskId.toString(), displayId.toString()))
+                    return if (moved.ok) ShellReply(true, place.taskId.toString()) else moved
+                }
+                AssistantPlace.NotOpen -> Unit
+            }
+        }
+        return ShellReply(false, "The assistant did not open")
+    }
+
+    private fun checkAssistant(taskId: Int): AssistantReport {
+        val open = openTasks()
+        val task = open.firstOrNull { it.id == taskId && it.visible } ?: return AssistantReport(AssistantState.GONE, null)
+        val behind = open.firstOrNull { it.visible && it.displayId == task.displayId && it.packageName != task.packageName }
+        val audio = run(listOf("dumpsys", "audio"), MAX_LISTING).detail.orEmpty()
+        val busy = assistantBusy(audio, task.packageName, uids.getOrPut(task.packageName) { uidOf(task.packageName) ?: NO_UID }.takeIf { it != NO_UID })
+        return AssistantReport(if (busy) AssistantState.BUSY else AssistantState.IDLE, behind?.packageName)
+    }
+
+    private fun dismissAssistant(taskId: Int): ShellReply {
+        val task = openTasks().firstOrNull { it.id == taskId } ?: return ShellReply(true)
+        if (task.packageName != assistantApp()) return ShellReply(false, "That is not the assistant")
+        return run(listOf("am", "stack", "remove", taskId.toString()))
+    }
+
+    private fun run(command: List<String>, limit: Int = MAX_OUTPUT): ShellReply {
         val process = ProcessBuilder(command).redirectErrorStream(true).start()
         val finished = process.waitFor(COMMAND_TIMEOUT_S, TimeUnit.SECONDS)
-        val output = process.inputStream.bufferedReader().readText().trim().take(MAX_OUTPUT)
+        val output = process.inputStream.bufferedReader().readText().trim().take(limit)
         if (!finished) process.destroy()
         return ShellReply(finished && process.exitValue() == 0 && !output.contains("Error", ignoreCase = true), output.ifEmpty { null })
     }
@@ -225,6 +281,11 @@ object ShellMain {
     private const val SERVICES_JAR = "/system/framework/services.jar"
     private const val COMMAND_TIMEOUT_S = 10L
     private const val MAX_OUTPUT = 2_000
+    private const val MAX_LISTING = 400_000
+    private const val ASSISTANT_LOOKS = 10
+    private const val ASSISTANT_LOOK_MS = 300L
+    private const val NO_ASSISTANT = "This phone has no assistant"
+    private const val NO_UID = -1
 }
 
 /** The flag's value is fixed by Linux; Android only named it in API 27. */

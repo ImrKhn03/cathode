@@ -1,6 +1,5 @@
 package io.github.imrkhn03.cathode.tv.browse
 
-import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,7 +20,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.imrkhn03.cathode.automation.Toast
 import io.github.imrkhn03.cathode.design.TvGlyph
@@ -90,7 +88,7 @@ internal fun SearchScreen(stick: StickRuntime, entry: FocusRequester, onOpenSett
                 if (!stick.device.open(result.media.uri, null, result.media.title)) tell("${result.media.title} would not open")
             }
             is SearchResult.Setting -> onOpenSettings(result.page.id)
-            is SearchResult.Link -> stick.displays.launchOnTv(Intent(Intent.ACTION_VIEW, result.uri.toUri()))
+            is SearchResult.Link -> stick.scope.launch { stick.device.open(result.uri, null, result.label) }
         }
     }
 

@@ -74,6 +74,9 @@ fun voiceStep(event: JsonElement): VoiceStep? {
 /** The yes-or-no question the assistant is waiting on, from an assistant event or its `question` answer. */
 fun assistantQuestion(data: JsonElement): String? = data.obj()?.text("question")
 
+/** What the TV phone's own assistant is called, from its `status` answer; null while the TV cannot show it. */
+fun phoneAssistantName(reply: JsonElement): String? = reply.obj()?.text("name")
+
 /** The sound format of a stream the TV sends or expects: Opus at [rate] with [channels]. */
 data class SoundFormat(val rate: Int, val channels: Int, val setup: ByteArray?)
 

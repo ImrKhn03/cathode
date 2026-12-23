@@ -34,7 +34,7 @@ enum class RejectReason {
 sealed interface LinkFrame {
     @Serializable
     @SerialName("pair-start")
-    data class PairStart(val version: Int, val deviceName: String) : LinkFrame
+    data class PairStart(val version: Int, val deviceName: String, val deviceTag: String = "") : LinkFrame
 
     @Serializable
     @SerialName("pair-round1")

@@ -105,7 +105,13 @@ class StickVoice internal constructor(private val parts: VoiceParts) {
         appNames = { parts.runtime.apps.apps.value.map { it.label } },
     )
 
-    val wake = WakeWordListener(parts.context, parts.wakeStore, parts.sensors) { text -> pipeline.say(text) }
+    val wake = WakeWordListener(
+        parts.context,
+        parts.wakeStore,
+        parts.sensors,
+        assistant = { parts.runtime.assistant.name.value },
+        callAssistant = { parts.runtime.assistant.open() },
+    ) { text -> pipeline.say(text) }
 
     internal val features: List<Feature> = listOf(
         SpokenBy(VoiceFeature(pipeline, providers, usage, agent.events)),

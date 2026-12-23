@@ -25,6 +25,7 @@ import androidx.compose.ui.focus.focusRequester
 import io.github.imrkhn03.cathode.remote.client.ToastUpdate
 import io.github.imrkhn03.cathode.remote.client.TvToast
 import io.github.imrkhn03.cathode.remote.client.assistantQuestion
+import io.github.imrkhn03.cathode.remote.client.phoneAssistantName
 import io.github.imrkhn03.cathode.remote.client.toastUpdate
 import kotlinx.coroutines.launch
 import android.graphics.BitmapFactory
@@ -130,6 +131,7 @@ fun ControlScreen(runtime: RemoteRuntime, saved: SavedTv) {
     var gamepad by rememberSaveable { mutableStateOf(false) }
     var toast by remember { mutableStateOf<TvToast?>(null) }
     var question by remember { mutableStateOf<String?>(null) }
+    var phoneAssistant by remember { mutableStateOf<String?>(null) }
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val guest = status?.role == "GUEST"
@@ -154,6 +156,9 @@ fun ControlScreen(runtime: RemoteRuntime, saved: SavedTv) {
         controller.refusals.collect {
             messages.showSnackbar(if (it.code == ErrorCode.FORBIDDEN) "This phone is a guest remote and cannot do that" else it.message)
         }
+    }
+    LaunchedEffect(controller, guest) {
+        phoneAssistant = if (guest) null else tv.read("phoneAssistant", "status")?.let(::phoneAssistantName)
     }
     LaunchedEffect(controller) {
         question = tv.read("assistant", "question")?.let(::assistantQuestion)
@@ -182,6 +187,7 @@ fun ControlScreen(runtime: RemoteRuntime, saved: SavedTv) {
                 status = status,
                 apps = apps,
                 guest = guest,
+                onSettings = { controller.send(Command.Call("launcher", "settings")) },
                 onPower = { controller.send(Command.Power(PowerAction.TOGGLE)) },
                 onLeave = { runtime.leave() },
             )
@@ -212,7 +218,15 @@ fun ControlScreen(runtime: RemoteRuntime, saved: SavedTv) {
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
-                    Tab.REMOTE -> Pad(controller, runtime.prefs, guest, onKeyboard = { keyboard = true }, onVoice = { voice = true })
+                    Tab.REMOTE -> Pad(
+                        controller,
+                        runtime.prefs,
+                        guest,
+                        phoneAssistant,
+                        onKeyboard = { keyboard = true },
+                        onVoice = { voice = true },
+                        onPhoneAssistant = { scope.launch { tv.call("phoneAssistant", "open", timeoutMs = ASSISTANT_OPEN_MS) } },
+                    )
                     Tab.PLAYING -> Playing(tv, guest)
                     Tab.APPS -> Apps(controller, apps, guest)
                     Tab.MORE -> More(runtime, tv, guest, onGamepad = { gamepad = true })
@@ -264,6 +278,7 @@ private fun Header(
     status: StickStatus?,
     apps: List<AppEntry>,
     guest: Boolean,
+    onSettings: () -> Unit,
     onPower: () -> Unit,
     onLeave: () -> Unit,
 ) {
@@ -283,6 +298,7 @@ private fun Header(
             Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton(onClick = onLeave) { Text("Switch TV") }
+        PressKey("TV settings", onPress = onSettings, size = 48.dp, color = Color.Transparent) { GlyphIcon(Glyph.SETTINGS) }
         if (!guest) {
             PressKey("Power", onPress = onPower, size = 48.dp, color = Color.Transparent) {
                 GlyphIcon(Glyph.POWER, color = if (status?.screenOn == false) CathodeColors.IvoryDim else CathodeColors.Phosphor)
@@ -292,7 +308,15 @@ private fun Header(
 }
 
 @Composable
-private fun Pad(controller: RemoteController, prefs: RemotePrefs, guest: Boolean, onKeyboard: () -> Unit, onVoice: () -> Unit) {
+private fun Pad(
+    controller: RemoteController,
+    prefs: RemotePrefs,
+    guest: Boolean,
+    phoneAssistant: String?,
+    onKeyboard: () -> Unit,
+    onVoice: () -> Unit,
+    onPhoneAssistant: () -> Unit,
+) {
     fun press(key: RemoteKey) = controller.send(Command.Key(key))
     var mode by remember { mutableStateOf(prefs.padMode) }
     Column(
@@ -338,6 +362,9 @@ private fun Pad(controller: RemoteController, prefs: RemotePrefs, guest: Boolean
             PressKey("Keyboard", onKeyboard, size = 56.dp) { GlyphIcon(Glyph.KEYBOARD) }
             PressKey("Play or pause", { press(RemoteKey.PLAY_PAUSE) }, size = 64.dp) { GlyphIcon(Glyph.PLAY_PAUSE) }
             PressKey("Ask the TV", onVoice, size = 56.dp, color = CathodeColors.DeepPhosphor) { GlyphIcon(Glyph.MIC) }
+            if (phoneAssistant != null) {
+                PressKey("Open $phoneAssistant on the TV", onPhoneAssistant, size = 56.dp) { GlyphIcon(Glyph.SPARK) }
+            }
         }
     }
 }
@@ -522,4 +549,7 @@ private fun Keyboard(controller: RemoteController, hint: String?, secret: Boolea
 }
 
 private const val HOLD_DELAY_MS = 380L
+
+/** The TV waits for the assistant to appear before it answers. */
+private const val ASSISTANT_OPEN_MS = 15_000L
 private const val REPEAT_MS = 110L

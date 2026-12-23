@@ -12,6 +12,7 @@ import io.github.imrkhn03.cathode.stick.core.SpeechPack
 import io.github.imrkhn03.cathode.stick.core.speechPack
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -25,11 +26,15 @@ class SpeechPacks(private val context: Context) {
         return speechPack(wanted, support.installedOnDeviceLanguages, support.pendingOnDeviceLanguages, support.supportedOnDeviceLanguages)
     }
 
-    /** Asks Android to download [language], which it does in the background. */
+    /**
+     * Asks Android to download [language], which it does in the background. The request travels once the
+     * recogniser has reached its service, so the recogniser is kept a while: destroyed at once, it drops it.
+     */
     suspend fun fetch(language: String) = withContext(Dispatchers.Main) {
         val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         try {
             recognizer.triggerModelDownload(speechRequest(language))
+            delay(REQUEST_TRAVEL_MS)
         } finally {
             recognizer.destroy()
         }
@@ -62,6 +67,7 @@ class SpeechPacks(private val context: Context) {
 
     private companion object {
         const val SUPPORT_MS = 5_000L
+        const val REQUEST_TRAVEL_MS = 3_000L
     }
 }
 

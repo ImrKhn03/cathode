@@ -6,22 +6,37 @@ sealed interface WakeEvent {
 
     /** The utterance ended. [text] is what followed the wake phrase and is empty when nothing did. */
     data class Command(val text: String) : WakeEvent
+
+    /** The phone's own assistant was called by name. It does its own listening, so nothing is passed on. */
+    data object Assistant : WakeEvent
 }
 
 /**
  * Follows one microphone's transcripts and reports "hey Cathode" once per utterance. It holds no audio
  * and calls nothing, so wake-word detection stays on the device.
  */
-data class WakeWordMatcher(private val awake: Boolean = false) {
+data class WakeWordMatcher(
+    private val awake: Boolean = false,
+    private val assistant: String? = null,
+    private val called: Boolean = false,
+) {
+    /** The same matcher, answering to the phone's assistant by [name] too; null when the TV cannot show one. */
+    fun withAssistant(name: String?): WakeWordMatcher = if (name == assistant) this else copy(assistant = name)
+
     /** The matcher to use for the next transcript, and what to do about this one. */
     fun accept(transcript: Transcript): Pair<WakeWordMatcher, WakeEvent?> {
         val command = commandAfterWakeWord(transcript.text)
-        return when (transcript) {
-            is Transcript.Final -> WakeWordMatcher() to command?.let { WakeEvent.Command(it) }
-            is Transcript.Partial -> when {
-                command != null && !awake -> WakeWordMatcher(awake = true) to WakeEvent.Woke
-                else -> this to null
+        val calling = assistant != null && command == null &&
+            wordsAfter(transcript.text, assistant.lowercase(), nameEdits = 1) != null
+        val rested = WakeWordMatcher(assistant = assistant)
+        return when {
+            calling -> {
+                val next = if (transcript is Transcript.Final) rested else copy(called = true)
+                next to WakeEvent.Assistant.takeUnless { called }
             }
+            transcript is Transcript.Final -> rested to command?.let { WakeEvent.Command(it) }.takeUnless { called }
+            command != null && !awake && !called -> copy(awake = true) to WakeEvent.Woke
+            else -> this to null
         }
     }
 }
@@ -30,13 +45,16 @@ data class WakeWordMatcher(private val awake: Boolean = false) {
  * The words after "hey Cathode", or null when the phrase was not said. Recognisers rarely know the word,
  * so near misses such as "hey cathod", "a cathode", "hey kathode" and "hey cath ode" count.
  */
-fun commandAfterWakeWord(text: String): String? {
+fun commandAfterWakeWord(text: String): String? = wordsAfter(text, NAME, nameEdits = 2)
+
+/** The words after a greeting and [name], or null when they were not said. A name heard as two words must be closer. */
+private fun wordsAfter(text: String, name: String, nameEdits: Int): String? {
     val words = WORD.findAll(text).toList()
     for (at in words.indices) {
         if (words[at].value.letters() !in GREETINGS) continue
         val nameEnd = when {
-            words.getOrNull(at + 1).isNear(maxEdits = 2) -> at + 1
-            words.getOrNull(at + 1).joinedWith(words.getOrNull(at + 2)).isNear(maxEdits = 1) -> at + 2
+            words.getOrNull(at + 1)?.value?.letters().isNear(name, nameEdits) -> at + 1
+            words.getOrNull(at + 1).joinedWith(words.getOrNull(at + 2)).isNear(name, nameEdits - 1) -> at + 2
             else -> continue
         }
         return text.substring(words[nameEnd].range.last + 1).trimStart(' ', ',', '.', '!', '?', ':', ';', '-').trim()
@@ -44,13 +62,11 @@ fun commandAfterWakeWord(text: String): String? {
     return null
 }
 
-private fun MatchResult?.isNear(maxEdits: Int): Boolean = this?.value?.letters().isNear(maxEdits)
-
 private fun MatchResult?.joinedWith(next: MatchResult?): String? =
     if (this == null || next == null) null else value.letters() + next.value.letters()
 
-private fun String?.isNear(maxEdits: Int): Boolean =
-    this != null && length >= MIN_NAME_LENGTH && edits(this, NAME) <= maxEdits
+private fun String?.isNear(name: String, maxEdits: Int): Boolean =
+    this != null && length >= MIN_NAME_LENGTH && edits(this, name) <= maxEdits
 
 private fun String.letters(): String = lowercase().filter { it.isLetter() }
 

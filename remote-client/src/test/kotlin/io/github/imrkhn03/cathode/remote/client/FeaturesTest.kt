@@ -278,4 +278,10 @@ class FeaturesTest {
         assertEquals(90_000L, sleepRemainingMs(parse("""{"running": true, "endsAtMs": 5, "remainingMs": 90000}""")))
         assertNull(sleepRemainingMs(parse("""{"running": false, "endsAtMs": null, "remainingMs": null}""")))
     }
+
+    @Test
+    fun `the phone's assistant has a name only while the TV can show it`() {
+        assertEquals("Gemini", phoneAssistantName(parse("""{"name": "Gemini"}""")))
+        assertNull(phoneAssistantName(parse("""{"name": null}""")))
+    }
 }

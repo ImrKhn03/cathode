@@ -1,5 +1,7 @@
 package io.github.imrkhn03.cathode.tv.settings
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +22,7 @@ internal fun RemotesPane(stick: StickRuntime) {
         "To add a remote, open Cathode on another phone on this Wi-Fi. A code will appear here.",
         color = CathodeColors.IvoryDim,
     )
+    val focus = LocalFocusManager.current
     for (device in devices) {
         val online = connected.any { it.deviceId == device.id }
         Heading(device.name + if (online) " · connected" else "")
@@ -35,7 +38,12 @@ internal fun RemotesPane(stick: StickRuntime) {
             ) { stick.registry.setRole(device.id, role) }
         }
         ActionRow(if (removing == device.id) "Press again to remove ${device.name}" else "Remove this remote") {
-            if (removing == device.id) stick.registry.remove(device.id) else removing = device.id
+            if (removing == device.id) {
+                focus.moveFocus(FocusDirection.Down)
+                stick.registry.remove(device.id)
+            } else {
+                removing = device.id
+            }
         }
     }
     GuestsAndWeb(stick)

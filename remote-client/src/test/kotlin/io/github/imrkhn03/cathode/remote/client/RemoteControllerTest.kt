@@ -38,7 +38,7 @@ class RemoteControllerTest {
     private val blobs = MemoryStore()
     private val store = TvStore(blobs)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val controller = RemoteController(scope, store, "Test phone", retryDelayMs = 100)
+    private val controller = RemoteController(scope, store, "Test phone", deviceTag = "test-phone", retryDelayMs = 100)
 
     @After
     fun stop() {
@@ -68,6 +68,41 @@ class RemoteControllerTest {
         val reloaded = TvStore(blobs).tvs.value.single()
         assertEquals(tv.deviceId, reloaded.deviceId)
         assertEquals("stick-1", store.tvs.first { it.single().stickId.isNotEmpty() }.single().stickId)
+    }
+
+    @Test
+    fun `adding a TV this remote already knows by its address reconnects without a new code`() = within {
+        val tv = pair()
+        controller.disconnect()
+        controller.connection.first { it is Connection.Idle }
+
+        controller.pair("192.168.0.6", "localhost", port)
+        val connected = controller.connection.first { it is Connection.Connected || it is Connection.NeedsCode }
+
+        assertEquals(tv.deviceId, (connected as Connection.Connected).tv.deviceId)
+        assertEquals("localhost", store.tvs.value.single().host)
+        assertEquals(1, stick.registry.devices.value.size)
+        assertTrue(stick.board.codes.tryReceive().isFailure)
+    }
+
+    @Test
+    fun `a remote that forgot the TV and pairs again is listed once on the TV`() = within {
+        val first = pair()
+        controller.forget(first)
+        controller.connection.first { it is Connection.Idle }
+
+        val second = pair()
+
+        assertEquals(listOf(second.deviceId), stick.registry.devices.value.map { it.id })
+    }
+
+    @Test
+    fun `this phone's tag is the same every time, hides what it was made from, and is empty without a seed`() {
+        assertEquals(remoteTag("a1b2c3d4e5f60718"), remoteTag("a1b2c3d4e5f60718"))
+        assertTrue(remoteTag("a1b2c3d4e5f60718") != remoteTag("a1b2c3d4e5f60719"))
+        assertTrue("a1b2c3d4e5f60718" !in remoteTag("a1b2c3d4e5f60718"))
+        assertEquals(32, remoteTag("a1b2c3d4e5f60718").length)
+        assertEquals("", remoteTag(null))
     }
 
     @Test

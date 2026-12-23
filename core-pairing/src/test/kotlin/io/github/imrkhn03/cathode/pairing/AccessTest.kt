@@ -83,6 +83,56 @@ class AccessTest {
         assertNull(gate.enter())
     }
 
+    private fun emptyRegistry() = DeviceRegistry(object : BlobStore {
+        var bytes: ByteArray? = null
+        override fun read() = bytes
+        override fun write(bytes: ByteArray) {
+            this.bytes = bytes
+        }
+    })
+
+    @Test
+    fun `a phone that pairs again takes the place of its earlier entry and keeps its role`() {
+        val registry = emptyRegistry()
+        registry.add("Owner", ByteArray(32) { 1 }, 0, tag = "phone-a")
+        val tablet = registry.add("Tablet", ByteArray(32) { 2 }, 0, tag = "tablet-b")
+        registry.setRole(tablet.id, DeviceRole.GUEST)
+
+        val again = registry.add("Tablet", ByteArray(32) { 3 }, 5, tag = "tablet-b")
+
+        assertEquals(listOf("Owner", "Tablet"), registry.devices.value.map { it.name })
+        assertEquals(null, registry.find(tablet.id))
+        assertEquals(DeviceRole.GUEST, registry.find(again.id)?.role)
+    }
+
+    @Test
+    fun `the owner's phone is still the owner after pairing again`() {
+        val registry = emptyRegistry()
+        registry.add("Phone", ByteArray(32) { 1 }, 0, tag = "phone-a")
+        registry.add("Tablet", ByteArray(32) { 2 }, 0, tag = "tablet-b")
+
+        val again = registry.add("Phone", ByteArray(32) { 3 }, 5, tag = "phone-a")
+
+        assertEquals(2, registry.devices.value.size)
+        assertEquals(DeviceRole.OWNER, registry.find(again.id)?.role)
+    }
+
+    @Test
+    fun `two phones of the same model stay two remotes`() {
+        val registry = emptyRegistry()
+        registry.add("Nothing Phone (3)", ByteArray(32) { 1 }, 0, tag = "phone-a")
+        registry.add("Nothing Phone (3)", ByteArray(32) { 2 }, 0, tag = "phone-b")
+        assertEquals(2, registry.devices.value.size)
+    }
+
+    @Test
+    fun `remotes that send no tag never replace one another`() {
+        val registry = emptyRegistry()
+        registry.add("Old remote", ByteArray(32) { 1 }, 0)
+        registry.add("Old remote", ByteArray(32) { 2 }, 0)
+        assertEquals(2, registry.devices.value.size)
+    }
+
     @Test
     fun `changing a role is remembered`() {
         val registry = DeviceRegistry(object : BlobStore {

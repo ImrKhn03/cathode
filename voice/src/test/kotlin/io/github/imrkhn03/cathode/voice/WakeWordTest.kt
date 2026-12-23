@@ -87,4 +87,56 @@ class WakeWordTest {
     fun `a recogniser that only gives final transcripts still works`() {
         assertEquals(listOf<WakeEvent>(WakeEvent.Command("go home")), eventsFor(Transcript.Final("hey kathode go home")))
     }
+
+    private fun eventsWithAssistant(vararg transcripts: Transcript): List<WakeEvent> {
+        var matcher = WakeWordMatcher(assistant = "Gemini")
+        return transcripts.mapNotNull { transcript ->
+            val (next, event) = matcher.accept(transcript)
+            matcher = next
+            event
+        }
+    }
+
+    @Test
+    fun `the phone's assistant is called by its own name, as soon as the name is heard`() {
+        val events = eventsWithAssistant(
+            Transcript.Partial("hey"),
+            Transcript.Partial("hey Gemini"),
+            Transcript.Partial("hey Gemini play some jazz"),
+            Transcript.Final("Hey Gemini, play some jazz"),
+        )
+        assertEquals(listOf<WakeEvent>(WakeEvent.Assistant), events)
+    }
+
+    @Test
+    fun `it is called when the recogniser only gives the whole sentence`() {
+        assertEquals(listOf<WakeEvent>(WakeEvent.Assistant), eventsWithAssistant(Transcript.Final("okay Gemini")))
+    }
+
+    @Test
+    fun `it can be called again in the next sentence`() {
+        val events = eventsWithAssistant(Transcript.Final("hey Gemini"), Transcript.Partial("hey Gemini"))
+        assertEquals(listOf<WakeEvent>(WakeEvent.Assistant, WakeEvent.Assistant), events)
+    }
+
+    @Test
+    fun `near misses of the assistant's name count and other words do not`() {
+        for (heard in listOf("hey gemini", "Hey Gemni", "hi jemini", "ok Gemini.")) {
+            assertEquals(heard, listOf<WakeEvent>(WakeEvent.Assistant), eventsWithAssistant(Transcript.Final(heard)))
+        }
+        for (heard in listOf("hey german", "gemini is a star sign", "hey there")) {
+            assertEquals(heard, emptyList<WakeEvent>(), eventsWithAssistant(Transcript.Final(heard)))
+        }
+    }
+
+    @Test
+    fun `Cathode still answers to its own name beside the assistant`() {
+        val events = eventsWithAssistant(Transcript.Partial("hey cathode"), Transcript.Final("hey cathode pause"))
+        assertEquals(listOf(WakeEvent.Woke, WakeEvent.Command("pause")), events)
+    }
+
+    @Test
+    fun `without an assistant its name means nothing`() {
+        assertEquals(emptyList<WakeEvent>(), eventsFor(Transcript.Final("hey Gemini play some jazz")))
+    }
 }

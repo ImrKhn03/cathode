@@ -16,10 +16,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 enum class Glyph {
     UP, DOWN, LEFT, RIGHT, BACK, HOME, RECENTS, VOLUME_UP, VOLUME_DOWN, MUTE, PLAY_PAUSE, REWIND, FORWARD, POWER,
-    KEYBOARD, APPS, PAD, BACKSPACE, ENTER, CLOSE, PREVIOUS, NEXT, MORE, PLAYING, MIC,
+    KEYBOARD, APPS, PAD, BACKSPACE, ENTER, CLOSE, PREVIOUS, NEXT, MORE, PLAYING, MIC, SETTINGS, SPARK,
 }
 
 /** The remote's icons, drawn on a 24-unit grid so they stay crisp at any size. */
@@ -164,6 +167,29 @@ private class Pen(private val scope: DrawScope, private val color: Color) {
                 shape(6f, 11f, 6f, 12f, 8f, 16f, 12f, 17f, 16f, 16f, 18f, 12f, 18f, 11f, filled = false, closed = false)
                 line(12f, 17f, 12f, 20.5f)
             }
+            Glyph.SPARK -> {
+                val path = Path().apply {
+                    moveTo(12f * unit, 3f * unit)
+                    cubicTo(12.6f * unit, 8.6f * unit, 15.4f * unit, 11.4f * unit, 21f * unit, 12f * unit)
+                    cubicTo(15.4f * unit, 12.6f * unit, 12.6f * unit, 15.4f * unit, 12f * unit, 21f * unit)
+                    cubicTo(11.4f * unit, 15.4f * unit, 8.6f * unit, 12.6f * unit, 3f * unit, 12f * unit)
+                    cubicTo(8.6f * unit, 11.4f * unit, 11.4f * unit, 8.6f * unit, 12f * unit, 3f * unit)
+                    close()
+                }
+                scope.drawPath(path, color, style = Fill)
+            }
+            Glyph.SETTINGS -> {
+                scope.drawCircle(color, radius = 5.5f * unit, style = stroke)
+                scope.drawCircle(color, radius = 1.75f * unit)
+                for (tooth in 0 until GEAR_TEETH) {
+                    val angle = tooth * 2 * PI / GEAR_TEETH
+                    val across = cos(angle).toFloat()
+                    val down = sin(angle).toFloat()
+                    line(12f + 7.5f * across, 12f + 7.5f * down, 12f + 9.5f * across, 12f + 9.5f * down)
+                }
+            }
         }
     }
 }
+
+private const val GEAR_TEETH = 8

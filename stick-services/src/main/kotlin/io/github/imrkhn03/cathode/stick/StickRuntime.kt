@@ -30,6 +30,7 @@ import io.github.imrkhn03.cathode.stick.input.PointerController
 import io.github.imrkhn03.cathode.stick.media.MediaHub
 import io.github.imrkhn03.cathode.stick.overlay.Osd
 import io.github.imrkhn03.cathode.stick.overlay.TvOverlays
+import io.github.imrkhn03.cathode.stick.shell.PhoneAssistant
 import io.github.imrkhn03.cathode.stick.system.SystemControls
 import io.github.imrkhn03.cathode.stick.features.StickFeatures
 import io.github.imrkhn03.cathode.stick.notify.QuietMode
@@ -101,6 +102,14 @@ class StickRuntime(context: Context, val activities: StickActivities, admin: Com
     val osd = Osd(scope)
     val system = SystemControls(app, policy, secureSettings)
     val shell = system.privilegedShell(displays)
+    val assistant = PhoneAssistant(
+        app,
+        shell.client,
+        displays,
+        scope,
+        playing = { media.nowPlaying.value?.let { Triple(it.app, it.title, it.playing) } },
+        lastInputMs = { features.attention.state.value.lastInputMs },
+    )
     val capture = SoundCapture(app, displays, shell)
     val quiet = QuietMode(app, admin)
 

@@ -47,7 +47,7 @@ internal fun CameraPage(stick: StickRuntime) {
     ToggleRow(
         "Hand gestures",
         settings.gestures,
-        detail = "Hold up an open palm to pause or play. Sweep your hand right for next, left for previous",
+        detail = "Hold up an open palm to pause or play. To skip, raise your hand, hold it still a moment, then sweep right for next or left for previous",
     ) { camera.update(settings.copy(gestures = it)) }
     ToggleRow(
         "Point with a pinch",

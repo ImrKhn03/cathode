@@ -46,6 +46,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONException
 import org.json.JSONObject
+import android.view.KeyCharacterMap
+import io.github.imrkhn03.cathode.protocol.Event
+import io.github.imrkhn03.cathode.stick.core.youTubeTvSearching
+import io.github.imrkhn03.cathode.stick.input.KeyTaker
+import android.util.Log
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 /**
  * A TV web app, YouTube's above all, full screen and driven by the D-pad. The page is told it runs on a
@@ -56,6 +63,8 @@ class WebAppActivity : ComponentActivity() {
     private lateinit var session: MediaSession
     private var watcher: Job? = null
     private var fullScreen: View? = null
+    private var front = false
+    private var playing = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,12 +84,18 @@ class WebAppActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        front = true
         stick.recents.ownScreen = YOUTUBE_PACKAGE
+        stick.input.page = keys
         web.onResume()
         session.isActive = true
+        if (watcher?.isActive == true) return
         watcher = lifecycleScope.launch {
             while (isActive) {
                 readPlayback()
+                if (front) {
+                    stick.input.pageField.value = SEARCH_BOX.takeIf { web.url?.let(::youTubeTvSearching) == true }
+                }
                 delay(WATCH_MS)
             }
         }
@@ -88,10 +103,20 @@ class WebAppActivity : ComponentActivity() {
 
     override fun onPause() {
         if (stick.recents.ownScreen == YOUTUBE_PACKAGE) stick.recents.ownScreen = null
-        watcher?.cancel()
-        web.onPause()
+        if (stick.input.page === keys) {
+            stick.input.page = null
+            stick.input.pageField.value = null
+        }
+        front = false
+        if (!playing) rest()
         CookieManager.getInstance().flush()
         super.onPause()
+    }
+
+    /** A page still playing stays awake until it stops, so the TV never reports an ended video as playing. */
+    private fun rest() {
+        watcher?.cancel()
+        web.onPause()
     }
 
     override fun onDestroy() {
@@ -123,6 +148,11 @@ class WebAppActivity : ComponentActivity() {
             userAgentString = tvUserAgent(WebSettings.getDefaultUserAgent(this@WebAppActivity))
         }
         CookieManager.getInstance().setAcceptCookie(true)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(this, TRUE_SIZE_PAGE, setOf(YOUTUBE_ORIGIN))
+        } else {
+            Log.w(TAG, "This WebView cannot size a page to the screen, so YouTube will cap its picture")
+        }
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 !webNavigationAllowed(request.url.toString())
@@ -175,6 +205,19 @@ class WebAppActivity : ComponentActivity() {
         web.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
     }
 
+    private val keys = object : KeyTaker {
+        override fun type(text: String): Boolean {
+            val presses = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(text.toCharArray()) ?: return false
+            presses.forEach(web::dispatchKeyEvent)
+            return true
+        }
+
+        override fun press(keyCode: Int): Boolean {
+            pressInPage(keyCode)
+            return true
+        }
+    }
+
     private fun readPlayback() {
         web.evaluateJavascript(READ_PLAYBACK) { result ->
             val json = result?.takeIf { it != "null" }?.let(::unquote) ?: return@evaluateJavascript publish(null)
@@ -218,6 +261,8 @@ class WebAppActivity : ComponentActivity() {
     }
 
     private fun publish(state: JSONObject?) {
+        playing = state?.optBoolean("playing") == true
+        if (!front && !playing) rest()
         if (state == null) {
             session.setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_NONE, 0, 0f).build())
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -278,7 +323,59 @@ class WebAppActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val TAG = "CathodeWeb"
+        const val YOUTUBE_ORIGIN = "https://www.youtube.com"
+
+        /**
+         * What YouTube's TV page needs to be told before it offers more than 720p. The TV's interface is scaled
+         * up, so a 1440p screen looks like a 720p page: the page is given one unit per real pixel. And the page
+         * asks whether absurd video can be played, 99999 pixels wide for one; a browser engine says yes to
+         * anything, which YouTube takes for a player it cannot trust. The answers here are the true ones:
+         * nothing larger than the screen, and none of the television features this engine lacks.
+         */
+        val TRUE_SIZE_PAGE = """
+            (function(){
+              if(location.pathname.indexOf('/tv')!==0)return;
+              var width=Math.round(screen.width*devicePixelRatio),height=Math.round(screen.height*devicePixelRatio);
+              if(!(width>0&&height>0))return;
+              var source=window.MediaSource;
+              if(source&&source.isTypeSupported){
+                var plain=source.isTypeSupported.bind(source);
+                var most={width:Math.min(width,3840),height:Math.min(height,2160),framerate:60,bitrate:100000000,channels:2};
+                var known={eotf:['bt709'],cryptoblockformat:['subsample'],'decode-to-texture':['true','false'],
+                  tunnelmode:['false'],experimental:['allowed']};
+                source.isTypeSupported=function(type){
+                  if(!plain(type))return false;
+                  var parts=String(type).split(';').slice(1);
+                  for(var i=0;i<parts.length;i++){
+                    var at=parts[i].indexOf('=');
+                    if(at<0)continue;
+                    var key=parts[i].slice(0,at).trim().toLowerCase();
+                    var value=parts[i].slice(at+1).trim().replace(/"/g,'');
+                    if(most[key]!==undefined&&!(Number(value)>0&&Number(value)<=most[key]))return false;
+                    if(known[key]&&known[key].indexOf(value)<0)return false;
+                  }
+                  return true;
+                };
+              }
+              var content='width='+width;
+              function apply(){
+                var metas=document.querySelectorAll('meta[name="viewport"]');
+                for(var i=0;i<metas.length;i++)if(metas[i].content!==content)metas[i].content=content;
+                if(!metas.length&&document.head){
+                  var meta=document.createElement('meta');meta.name='viewport';meta.content=content;
+                  document.head.appendChild(meta);
+                }
+              }
+              var watch=new MutationObserver(apply);
+              watch.observe(document.documentElement,{childList:true,subtree:true});
+              document.addEventListener('DOMContentLoaded',function(){apply();watch.disconnect();});
+              apply();
+            })()
+        """.trimIndent()
+
         const val WATCH_MS = 1_000L
+        val SEARCH_BOX = Event.TextField(focused = true, hint = "YouTube search")
         const val SETTLE_MS = 300L
         val MATCH = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         const val ART_TIMEOUT_MS = 6_000

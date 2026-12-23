@@ -94,6 +94,12 @@ fun CathodeTv(stick: StickRuntime) {
                     tab = TvTab.SEARCH
                     focusEntry = true
                 }
+                LauncherEvent.SETTINGS -> {
+                    menuFor = null
+                    parkFocus(selectedTab)
+                    tab = TvTab.SETTINGS
+                    focusEntry = true
+                }
                 LauncherEvent.HOME -> {
                     menuFor = null
                     tab = TvTab.HOME
@@ -220,7 +226,7 @@ private fun TabContent(
         TvTab.STORE -> StoreScreen(stick, entry)
         TvTab.SEARCH -> SearchScreen(stick, entry, onOpenSettings)
         TvTab.SETTINGS -> Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, bottom = 28.dp)) {
-            SettingsScreen(stick, settingsPage)
+            SettingsScreen(stick, settingsPage, entry)
         }
     }
 }

@@ -37,8 +37,8 @@ class SecureLink internal constructor(private val transport: FrameTransport, pri
 
 class RemoteLink(private val transport: FrameTransport) {
     /** Runs pairing. [askCode] suspends until the person has typed the code shown on the TV. */
-    suspend fun pair(deviceName: String, askCode: suspend () -> String): PairedKey {
-        transport.send(LinkFrame.PairStart(PROTOCOL_VERSION, deviceName))
+    suspend fun pair(deviceName: String, deviceTag: String = "", askCode: suspend () -> String): PairedKey {
+        transport.send(LinkFrame.PairStart(PROTOCOL_VERSION, deviceName, deviceTag))
         val tvRound1 = expect<LinkFrame.PairRound1>()
         val exchange = JpakeExchange(Side.REMOTE, askCode())
         transport.send(LinkFrame.PairRound1(exchange.round1()))
@@ -122,7 +122,7 @@ class StickLinkAcceptor(
             if (!exchange.peerKnowsTheCode(remoteConfirmation)) {
                 throw LinkException(LinkFailure.WRONG_CODE, "The remote sent the wrong code")
             }
-            registry.add(start.deviceName.take(MAX_NAME_LENGTH), exchange.deviceKey(), nowMs())
+            registry.add(start.deviceName.take(MAX_NAME_LENGTH), exchange.deviceKey(), nowMs(), start.deviceTag.take(MAX_TAG_LENGTH))
             transport.send(LinkFrame.PairDone(confirmation))
             paired = true
         } finally {
@@ -152,5 +152,6 @@ class StickLinkAcceptor(
 
     private companion object {
         const val MAX_NAME_LENGTH = 40
+        const val MAX_TAG_LENGTH = 64
     }
 }

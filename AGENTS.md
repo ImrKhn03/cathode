@@ -108,14 +108,15 @@ adb shell pidof io.github.imrkhn03.cathode
 The first must name `io.github.imrkhn03.cathode`; the second must print a process id. The phone should show
 "Plug this phone into a screen".
 
-**6. Agent, optional: start the helper.** It unlocks the gamepad, display modes and sound capture.
+**6. Agent, optional: start the helper.** It unlocks the gamepad, display modes, sound capture and the phone's
+own assistant on the TV.
 
 ```bash
 scripts/shell.sh
 ```
 
 It stops whenever the phone restarts, and when `adb tcpip` restarts `adb` on the phone, so run it again after
-either.
+either. Run it again after updating Cathode too: a helper left running keeps the old code.
 
 **7. Person: plug the phone into the monitor,** with the charger in the adapter. The TV appears on the monitor
 and the phone's screen goes dark.

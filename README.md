@@ -80,6 +80,9 @@ the monitor at its own resolution and the phone's screen can stay off.
 - **"Hey Cathode"** on the TV's own microphones, off until you turn it on.
 - **Agent mode** works through other apps' screens for multi-step requests, and asks you before anything it
   cannot undo.
+- **Gemini on the TV**: the phone's own assistant, signed in to your Google account, opens over whatever is
+  on from the top bar, the remote, or "Hey Gemini", and leaves when it has done what you asked. It needs the
+  helper below.
 - **Second screen**: the cast, trivia, lyrics or the score of what is on, and questions answered without
   spoilers past where you are.
 
@@ -103,8 +106,9 @@ the monitor at its own resolution and the phone's screen can stay off.
 - **Phone awareness**: pause for a call and show calendar reminders, opt-in on both the phone and the TV. A phone
   running the full TV app as its remote can also show chosen notifications.
 - **Camera features**: pause after the room has been empty for a few minutes, wake when someone comes in, pause
-  if someone dozes off, and hand gestures: hold a palm to play or pause, sweep right for the next track and left
-  for the one before, cross your arms in an X to switch the empty-room pause, and optionally pinch to point.
+  if someone dozes off, and hand gestures: hold a palm to play or pause, raise a hand, hold it still a moment
+  and sweep right for the next track or left for the one before, cross your arms in an X to switch the
+  empty-room pause, and optionally pinch to point.
   Pictures are read on the phone and dropped at once.
 - **Desk mode** and **travel mode**, which spots hotel Wi-Fi sign-in pages and helps you through them.
 
@@ -145,7 +149,7 @@ The phone must have no accounts on it, so Cathode can become its device owner (y
 ```bash
 scripts/deploy.sh       # build, install and start
 scripts/provision.sh    # make Cathode the device owner
-scripts/shell.sh        # optional: helper for the gamepad, display modes and sound capture
+scripts/shell.sh        # optional: helper for the gamepad, display modes, sound capture and Gemini
 scripts/phase0.sh       # optional: report what this phone and monitor allow
 ```
 

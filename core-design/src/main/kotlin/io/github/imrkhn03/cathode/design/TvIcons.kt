@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 
-enum class TvGlyph { SEARCH, GEAR, WIFI, WIFI_OFF, REMOTE, MIC, PERSON, POWER, BLUETOOTH, MOON, TIMER, SPEAKER, MUTED, PLAY, PAUSE, GRID, SUN, CLOSE, CHECK, REWIND, FORWARD, CAPTIONS, GAUGE, NOTE, ALERT, SCREEN, FOLDER, BELL, CAMERA, HAND }
+enum class TvGlyph { SEARCH, GEAR, WIFI, WIFI_OFF, REMOTE, MIC, PERSON, POWER, BLUETOOTH, MOON, TIMER, SPEAKER, MUTED, PLAY, PAUSE, GRID, SUN, CLOSE, CHECK, REWIND, FORWARD, CAPTIONS, GAUGE, NOTE, ALERT, SCREEN, FOLDER, BELL, CAMERA, HAND, SPARK }
 
 /** The TV's icons: one 24-unit grid and one stroke weight, so they sit together as a set. */
 @Composable
@@ -207,6 +207,14 @@ private fun DrawScope.draw(glyph: TvGlyph, color: Color) {
                 lineTo(21.2f, 16.6f)
                 lineTo(15.5f, 13.6f)
             }
+        }
+        TvGlyph.SPARK -> stroke(color) {
+            moveTo(12f, 3f)
+            cubicTo(12.6f, 8.6f, 15.4f, 11.4f, 21f, 12f)
+            cubicTo(15.4f, 12.6f, 12.6f, 15.4f, 12f, 21f)
+            cubicTo(11.4f, 15.4f, 8.6f, 12.6f, 3f, 12f)
+            cubicTo(8.6f, 11.4f, 11.4f, 8.6f, 12f, 3f)
+            close()
         }
         TvGlyph.HAND -> stroke(color) {
             moveTo(8f, 13.5f)

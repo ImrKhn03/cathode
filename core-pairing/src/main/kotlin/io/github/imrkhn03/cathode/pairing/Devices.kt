@@ -52,6 +52,7 @@ data class PairedDevice(
     val role: DeviceRole,
     val key: String,
     val pairedAtMs: Long,
+    val tag: String = "",
 ) {
     fun keyBytes(): ByteArray = Crypto.decode(key)
 }
@@ -70,17 +71,23 @@ class DeviceRegistry(private val store: BlobStore) {
 
     fun find(id: String): PairedDevice? = state.value.firstOrNull { it.id == id }
 
-    /** The first remote to pair owns the TV. Later ones join the household until the owner changes that. */
-    fun add(name: String, deviceKey: ByteArray, nowMs: Long): PairedDevice = synchronized(lock) {
+    /**
+     * The first remote to pair owns the TV. Later ones join the household until the owner changes that.
+     * A remote names itself with [tag], so one that pairs again replaces its earlier entry and keeps its role.
+     */
+    fun add(name: String, deviceKey: ByteArray, nowMs: Long, tag: String = ""): PairedDevice = synchronized(lock) {
         val current = state.value
+        val earlier = if (tag.isEmpty()) emptyList() else current.filter { it.tag == tag }
         val device = PairedDevice(
             id = deviceIdFor(deviceKey),
             name = name,
-            role = if (current.none { it.role == DeviceRole.OWNER }) DeviceRole.OWNER else DeviceRole.HOUSEHOLD,
+            role = earlier.minOfOrNull { it.role }
+                ?: if (current.none { it.role == DeviceRole.OWNER }) DeviceRole.OWNER else DeviceRole.HOUSEHOLD,
             key = Crypto.encode(deviceKey),
             pairedAtMs = nowMs,
+            tag = tag,
         )
-        save(current.filterNot { it.id == device.id } + device)
+        save(current.filterNot { it.id == device.id || it in earlier } + device)
         device
     }
 

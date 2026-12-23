@@ -10,6 +10,7 @@ import io.github.imrkhn03.cathode.protocol.NowPlaying
 import io.github.imrkhn03.cathode.protocol.Reply
 import io.github.imrkhn03.cathode.protocol.StickStatus
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -49,10 +50,22 @@ sealed interface Connection {
     data class Failed(val name: String, val reason: FailureReason) : Connection
 }
 
+/** A name for this install that a TV can match when it pairs again, without learning [seed] itself. */
+fun remoteTag(seed: String?): String =
+    if (seed.isNullOrEmpty()) {
+        ""
+    } else {
+        MessageDigest.getInstance("SHA-256").digest("cathode-remote:$seed".encodeToByteArray())
+            .take(TAG_BYTES).joinToString("") { "%02x".format(it) }
+    }
+
+private const val TAG_BYTES = 16
+
 class RemoteController(
     private val scope: CoroutineScope,
     private val store: TvStore,
     private val deviceName: String,
+    private val deviceTag: String = "",
     private val client: RemoteClient = RemoteClient(),
     private val retryDelayMs: Long = 1_500,
 ) {
@@ -90,7 +103,17 @@ class RemoteController(
         stayConnected(client.connect(this, tv.host, tv.port, tv.pairedKey()), tv)
     }
 
+    /** Pairs with the TV at [host], unless it already knows this remote: then it just connects. */
     fun pair(name: String, host: String, port: Int) = begin(name) {
+        for (known in store.tvs.value) {
+            val opened = try {
+                client.connect(this, host, port, known.pairedKey())
+            } catch (e: LinkException) {
+                if (e.failure == LinkFailure.UNKNOWN_DEVICE || e.failure == LinkFailure.BAD_PROOF) continue
+                throw e
+            }
+            stayConnected(opened, store.save(known.copy(host = host, port = port)))
+        }
         val entry = CompletableDeferred<String>()
         codeEntry = entry
         var saved: SavedTv? = null
@@ -99,6 +122,7 @@ class RemoteController(
             host = host,
             port = port,
             deviceName = deviceName,
+            deviceTag = deviceTag,
             askCode = {
                 connectionState.value = Connection.NeedsCode(name)
                 entry.await().also { connectionState.value = Connection.Connecting(name) }

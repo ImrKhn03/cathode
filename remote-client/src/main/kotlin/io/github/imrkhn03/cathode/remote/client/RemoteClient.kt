@@ -47,9 +47,10 @@ class RemoteClient : AutoCloseable {
         port: Int,
         deviceName: String,
         askCode: suspend () -> String,
+        deviceTag: String = "",
         onPaired: suspend (PairedKey) -> Unit,
     ): RemoteSession = withSocket(host, port) { socket, link ->
-        val paired = link.pair(deviceName, askCode)
+        val paired = link.pair(deviceName, deviceTag, askCode)
         onPaired(paired)
         RemoteSession(scope, socket, link.open(paired))
     }

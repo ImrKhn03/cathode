@@ -31,7 +31,7 @@ import io.github.imrkhn03.cathode.vision.PresencePolicy
 import io.github.imrkhn03.cathode.vision.RoomWatch
 import io.github.imrkhn03.cathode.vision.SwipeDirection
 import io.github.imrkhn03.cathode.vision.headRegion
-import io.github.imrkhn03.cathode.vision.raisedHandRegions
+import io.github.imrkhn03.cathode.vision.raisedHands
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -118,6 +118,7 @@ class CameraWatch internal constructor(
             val room = RoomWatch()
             val policy = PresencePolicy()
             val reader = GestureReader()
+            var followedHand = 0
             val doze = DozeWatch()
             val cross = CrossWatch()
             var frames = 0
@@ -149,8 +150,9 @@ class CameraWatch internal constructor(
                         reader.palmGestures = settings.gestures
                         reader.pointing = settings.pointing
                         reader.pointerSpeed = settings.cursorSpeedFactor
-                        val hand = if (crossed) null else raisedHand(sight, frame.picture, people)
-                        reader.read(now, hand).forEach { act(it) }
+                        val seen = if (crossed) null else raisedHand(sight, frame.picture, people, followedHand)
+                        if (seen != null) followedHand = seen.first
+                        reader.read(now, seen?.second, followedHand).forEach { act(it) }
                         reader.ignoredReturn?.let { Log.d(TAG, "Gesture: a sweep $it ignored as the hand coming back") }
                         hands.value = reader.state
                     } else {
@@ -178,13 +180,11 @@ class CameraWatch internal constructor(
         }
     }
 
-    /** The nearest person's raised hand, read from a crop around it. */
-    private fun raisedHand(sight: Sight, picture: Bitmap, people: List<Person>): HandSample? {
-        val aspect = aspect(picture)
-        return people.asSequence()
-            .flatMap { raisedHandRegions(it, aspect) }
-            .firstNotNullOfOrNull { sight.hand(picture, it) }
-    }
+    /** A raised hand with its number, read from a crop around it; the hand [followed] last is tried first. */
+    private fun raisedHand(sight: Sight, picture: Bitmap, people: List<Person>, followed: Int): Pair<Int, HandSample>? =
+        raisedHands(people, aspect(picture), followed).firstNotNullOfOrNull { raised ->
+            sight.hand(picture, raised.region)?.let { raised.id to it }
+        }
 
     private fun switchAwayPause(settings: CameraSettings) {
         val on = !settings.awayPause

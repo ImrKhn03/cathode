@@ -1,7 +1,9 @@
 package io.github.imrkhn03.cathode.stick.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatchingTest {
@@ -27,6 +29,37 @@ class WatchingTest {
             youTubeTvUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890"),
         )
         assertEquals("https://www.youtube.com/tv#/watch?list=PL1234567890", youTubeTvUrl("https://www.youtube.com/playlist?list=PL1234567890"))
+    }
+
+    @Test
+    fun `a YouTube search link opens the same search on the TV page`() {
+        assertEquals(
+            "https://www.youtube.com/tv#/search?q=lofi%20hip%20hop",
+            youTubeTvUrl("https://www.youtube.com/results?search_query=lofi+hip%20hop"),
+        )
+        assertNull(youTubeTvUrl("https://www.youtube.com/results"))
+        assertNull(youTubeTvUrl("https://www.youtube.com/results?search_query="))
+    }
+
+    @Test
+    fun `words to search YouTube for survive the trip to the TV page, whatever they hold`() {
+        assertEquals(
+            "https://www.youtube.com/tv#/search?q=tom%20%26%20jerry%20%231%3F",
+            youTubeTvUrl(youTubeSearchLink("tom & jerry #1?")),
+        )
+        assertEquals(
+            "https://www.youtube.com/tv#/search?q=%E0%A4%97%E0%A4%BE%E0%A4%A8%E0%A4%BE",
+            youTubeTvUrl(youTubeSearchLink("गाना")),
+        )
+    }
+
+    @Test
+    fun `the TV page's search screen is told apart from its other screens`() {
+        assertTrue(youTubeTvSearching("https://www.youtube.com/tv#/search"))
+        assertTrue(youTubeTvSearching("https://www.youtube.com/tv#/search?q=lofi"))
+        assertFalse(youTubeTvSearching("https://www.youtube.com/tv#/watch?v=dQw4w9WgXcQ"))
+        assertFalse(youTubeTvSearching("https://www.youtube.com/tv"))
+        assertFalse(youTubeTvSearching("https://example.com/tv#/search"))
     }
 
     @Test

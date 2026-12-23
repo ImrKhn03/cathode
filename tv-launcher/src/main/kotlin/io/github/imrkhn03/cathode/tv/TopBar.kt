@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.imrkhn03.cathode.automation.Toast
 import io.github.imrkhn03.cathode.design.CathodeColors
 import io.github.imrkhn03.cathode.design.CathodeMark
 import io.github.imrkhn03.cathode.design.CathodeType
@@ -57,6 +59,7 @@ import io.github.imrkhn03.cathode.stick.StickRuntime
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 enum class TvTab(val title: String, val inBar: Boolean = true) {
     HOME("Home"),
@@ -82,8 +85,8 @@ internal fun TopBar(stick: StickRuntime, selected: TvTab, onSelect: (TvTab) -> U
             Modifier
                 .focusProperties {
                     onEnter = {
-                        val vertical = requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down
-                        if (vertical && selected.inBar) selectedTab.requestFocus()
+                        val sideways = requestedFocusDirection == FocusDirection.Left || requestedFocusDirection == FocusDirection.Right
+                        if (!sideways) selectedTab.requestFocus()
                     }
                 }
                 .focusGroup(),
@@ -111,6 +114,20 @@ internal fun TopBar(stick: StickRuntime, selected: TvTab, onSelect: (TvTab) -> U
                 modifier = if (selected == TvTab.SEARCH) Modifier.focusRequester(selectedTab) else Modifier,
                 onClick = { onSelect(TvTab.SEARCH) },
             )
+            val assistant by stick.assistant.name.collectAsStateWithLifecycle()
+            if (assistant != null) {
+                val scope = rememberCoroutineScope()
+                IconChip(
+                    glyph = TvGlyph.SPARK,
+                    selected = false,
+                    modifier = Modifier,
+                    onClick = {
+                        scope.launch {
+                            stick.assistant.open()?.let { stick.features.toasts.post(Toast(id = "assistant", title = "$assistant did not open", body = it)) }
+                        }
+                    },
+                )
+            }
             IconChip(
                 glyph = TvGlyph.GEAR,
                 selected = selected == TvTab.SETTINGS,

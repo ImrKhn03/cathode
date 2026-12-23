@@ -53,6 +53,10 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
+import io.github.imrkhn03.cathode.stick.core.YOUTUBE_PACKAGE
+import io.github.imrkhn03.cathode.stick.core.youTubeSearchLink
+import io.github.imrkhn03.cathode.stick.core.youTubeTvUrl
+import io.github.imrkhn03.cathode.stick.YouTubeRoute
 
 /** Speech from the TV's own microphone comes from whoever is in the room. */
 private val ROOM = Caller(deviceId = "tv-microphone", name = "The TV's microphone", role = DeviceRole.HOUSEHOLD)
@@ -93,6 +97,7 @@ internal class StickTvTools(private val parts: ToolParts) : TvTools {
     }
 
     override suspend fun showSearch(query: String) {
+        if (runtime.recents.ownScreen == YOUTUBE_PACKAGE) return send(Command.Open(youTubeSearchLink(query)))
         withContext(Dispatchers.Main) {
             runtime.launcher.search(query)
             runtime.displays.showLauncher()
@@ -418,11 +423,15 @@ internal class StickTvTools(private val parts: ToolParts) : TvTools {
                 put("note", "$service has no search link, so it opened on its home screen; type the search with type_text")
             }
         }
-        require(Permission.LAUNCH)
-        val packageName = link.targetPackage ?: adapter.packages.first { pkg -> runtime.apps.apps.value.any { it.packageName == pkg } }
-        val intent = Intent(link.action, link.uri.toUri()).setPackage(packageName)
-        val opened = withContext(Dispatchers.Main) { runtime.displays.launchOnTv(intent) }
-        if (!opened) fail(ToolFailure.FAILED, "${adapter.name} would not open its search")
+        if (youTubeTvUrl(link.uri) != null && runtime.settings.current().youtube == YouTubeRoute.TV_PAGE) {
+            send(Command.Open(link.uri))
+        } else {
+            require(Permission.LAUNCH)
+            val packageName = link.targetPackage ?: adapter.packages.first { pkg -> runtime.apps.apps.value.any { it.packageName == pkg } }
+            val intent = Intent(link.action, link.uri.toUri()).setPackage(packageName)
+            val opened = withContext(Dispatchers.Main) { runtime.displays.launchOnTv(intent) }
+            if (!opened) fail(ToolFailure.FAILED, "${adapter.name} would not open its search")
+        }
         return buildJsonObject {
             put("searchingIn", adapter.name)
             put("query", query)

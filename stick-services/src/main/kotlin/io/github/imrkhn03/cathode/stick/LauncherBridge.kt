@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
-enum class LauncherEvent { MENU, SEARCH, VOICE, HOME }
+enum class LauncherEvent { MENU, SEARCH, VOICE, HOME, SETTINGS }
 
 /** How a remote reaches the TV's own screens, which need no injected key because they share this process. */
 class LauncherBridge {
@@ -44,5 +44,10 @@ class LauncherBridge {
     /** The Home key: back to the Home tab, whether the launcher is in front or about to be. */
     fun home() {
         raised.tryEmit(LauncherEvent.HOME)
+    }
+
+    /** The remote's Settings button: the Settings tab, from any tab or any app. */
+    fun settings() {
+        raised.tryEmit(LauncherEvent.SETTINGS)
     }
 }

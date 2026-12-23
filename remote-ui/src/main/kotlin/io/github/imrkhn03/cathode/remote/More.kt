@@ -390,7 +390,7 @@ private fun Privacy(tv: Tv) {
     )
     seen.problem?.let { Notice(it, MaterialTheme.colorScheme.error) }
     SectionTitle("Camera")
-    SwitchRow("Hand gestures", seen.gestures, "Hold up an open palm to pause or play. Sweep right for next, left for previous", enabled = seen.sensors) { cameraSet("settings.set", "gestures" to it) }
+    SwitchRow("Hand gestures", seen.gestures, "Hold up an open palm to pause or play. To skip, raise your hand, hold it still a moment, then sweep right for next or left for previous", enabled = seen.sensors) { cameraSet("settings.set", "gestures" to it) }
     SwitchRow("Point with a pinch", seen.pointing, "Pinch and move your hand to steer a cursor on the TV", enabled = seen.sensors) { cameraSet("settings.set", "pointing" to it) }
     SwitchRow(
         "Pause when everyone leaves",

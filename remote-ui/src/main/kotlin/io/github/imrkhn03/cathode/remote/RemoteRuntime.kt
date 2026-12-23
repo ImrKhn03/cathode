@@ -1,5 +1,6 @@
 package io.github.imrkhn03.cathode.remote
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.os.Build
@@ -9,6 +10,7 @@ import io.github.imrkhn03.cathode.remote.client.Connection
 import io.github.imrkhn03.cathode.remote.client.RemoteController
 import io.github.imrkhn03.cathode.remote.client.SavedTv
 import io.github.imrkhn03.cathode.remote.client.TvStore
+import io.github.imrkhn03.cathode.remote.client.remoteTag
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +28,10 @@ interface RemoteRuntimeOwner {
 
 val Context.remote: RemoteRuntime get() = (applicationContext as RemoteRuntimeOwner).remote
 
+@SuppressLint("HardwareIds") // Survives a reinstall, so the TV can tell this phone is pairing again. Only its hash leaves the phone.
+private fun installTag(context: Context): String =
+    remoteTag(Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID))
+
 /** [useAsTv] is null in the remote-only app, which cannot be a TV. */
 class RemoteRuntime(context: Context, val useAsTv: ((Activity) -> Unit)? = null) {
     private val app = context.applicationContext
@@ -36,6 +42,7 @@ class RemoteRuntime(context: Context, val useAsTv: ((Activity) -> Unit)? = null)
         scope = scope,
         store = store,
         deviceName = Settings.Global.getString(app.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL,
+        deviceTag = installTag(app),
     )
     val discovery = TvDiscovery(app)
     val prefs = RemotePrefs(app)

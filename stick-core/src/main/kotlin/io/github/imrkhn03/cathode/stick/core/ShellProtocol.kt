@@ -54,6 +54,29 @@ sealed interface ShellRequest {
     @SerialName("allow-capture")
     data class AllowCapture(val packageName: String) : ShellRequest
 
+    /** Replies with the app behind the phone's assistant setting. */
+    @Serializable
+    @SerialName("assistant-app")
+    data object AssistantApp : ShellRequest
+
+    /**
+     * Calls the phone's own assistant and carries it to [displayId], since a phone opens it on its own screen.
+     * Replies with the number of the assistant's task.
+     */
+    @Serializable
+    @SerialName("assistant")
+    data class Assistant(val displayId: Int) : ShellRequest
+
+    /** Replies with an [AssistantReport] on the task [Assistant] opened. */
+    @Serializable
+    @SerialName("assistant-check")
+    data class AssistantCheck(val taskId: Int) : ShellRequest
+
+    /** Puts the assistant away, if [taskId] is still its task. */
+    @Serializable
+    @SerialName("assistant-dismiss")
+    data class AssistantDismiss(val taskId: Int) : ShellRequest
+
     @Serializable
     @SerialName("gamepad")
     data class Gamepad(val slot: Int, val state: GamepadState) : ShellRequest

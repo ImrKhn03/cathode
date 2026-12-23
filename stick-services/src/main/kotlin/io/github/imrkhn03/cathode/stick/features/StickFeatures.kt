@@ -241,7 +241,9 @@ class StickFeatures internal constructor(context: Context, private val runtime: 
     val all: List<Feature> = library.features + voice.features +
         socialFeatures(SocialParts(runtime, library, scores, net) { voice.providers.llm }) + listOf(
         web.feature,
+        LauncherFeature(runtime),
         runtime.shell.feature,
+        PhoneAssistantFeature(runtime.assistant),
         listen,
         CameraFeature(camera, { runtime.system.sensors.value }, runtime.system::setSensors),
         PhoneFeature(phoneChoices, phoneAware, nudges),
@@ -272,6 +274,7 @@ class StickFeatures internal constructor(context: Context, private val runtime: 
         keep("voice") { voice.run() }
         keep("web", Dispatchers.Default) { web.serve() }
         keep("shell", Dispatchers.Default) { runtime.shell.run() }
+        keep("phone-assistant", Dispatchers.Default) { runtime.assistant.run() }
         keep("listen") { listen.run() }
         keep("camera", Dispatchers.Default) { camera.run() }
         keep("calendar") { nudges.run() }

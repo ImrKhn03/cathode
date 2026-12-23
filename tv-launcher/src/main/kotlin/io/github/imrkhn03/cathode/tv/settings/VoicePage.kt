@@ -19,6 +19,7 @@ internal fun VoicePage(stick: StickRuntime) {
     val keys = stick.features.keys
     val stored by keys.state.collectAsStateWithLifecycle()
     val wake by voice.wake.wake.collectAsStateWithLifecycle()
+    val assistant by stick.assistant.name.collectAsStateWithLifecycle()
     val usage by voice.usage.usage.collectAsStateWithLifecycle()
     val chosen by voice.providers.settings.collectAsStateWithLifecycle()
     var anthropic by remember { mutableStateOf("") }
@@ -83,8 +84,10 @@ internal fun VoicePage(stick: StickRuntime) {
         detail = "The TV listens on its own microphones for \"Hey Cathode\". The words stay on the phone until it hears that",
     ) { voice.wake.setEnabled(it) }
     if (wake.enabled) {
+        val names = listOfNotNull("Cathode", assistant).joinToString(" or ") { "\"Hey $it\"" }
         wake.problem?.let { Notice(it, CathodeColors.Amber) }
-            ?: Notice(if (wake.listening) "Listening now" else "Waiting for \"Hey Cathode\"", CathodeColors.Phosphor)
+            ?: Notice(if (wake.listening) "Listening now" else "Waiting for $names", CathodeColors.Phosphor)
+        assistant?.let { Notice("\"Hey $it\" opens $it on the TV, which then listens for itself.") }
     }
 
     Heading("Usage")

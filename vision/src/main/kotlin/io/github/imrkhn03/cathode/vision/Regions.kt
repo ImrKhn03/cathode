@@ -3,17 +3,29 @@ package io.github.imrkhn03.cathode.vision
 /**
  * Where to look for each hand that is raised. The hand and face models only see well close up, so they are
  * given a crop around the hand instead of a whole room. A hand counts as raised when its wrist is above its
- * elbow, which keeps hands resting in a lap from steering the TV.
+ * elbow, which keeps hands resting in a lap from steering the TV. The hand numbered [followed] comes first, so
+ * the camera stays with the hand it was reading while another one is also up.
  */
-fun raisedHandRegions(person: Person, pictureWidth: Float): List<Region> =
-    listOf(BodyPart.LEFT_WRIST to BodyPart.LEFT_ELBOW, BodyPart.RIGHT_WRIST to BodyPart.RIGHT_ELBOW).mapNotNull { (wristPart, elbowPart) ->
-        val wrist = person[wristPart] ?: return@mapNotNull null
-        val elbow = person[elbowPart] ?: return@mapNotNull null
-        val shoulders = person.shoulderWidth
-        if (wrist.y > elbow.y - RAISE_MARGIN * shoulders) return@mapNotNull null
-        val centre = wrist + (wrist - elbow) * HAND_BEYOND_WRIST
-        square(centre, (shoulders * HAND_SCALE).coerceIn(MIN_REGION, MAX_REGION), pictureWidth)
-    }
+fun raisedHands(people: List<Person>, pictureWidth: Float, followed: Int = 0): List<RaisedHand> =
+    people.flatMapIndexed { person, body ->
+        ARMS.mapIndexedNotNull { arm, (wristPart, elbowPart) ->
+            raisedHand(body, wristPart, elbowPart, pictureWidth)?.let { RaisedHand(person * ARMS.size + arm + 1, it) }
+        }
+    }.sortedByDescending { it.id == followed }
+
+/** Where to look for one raised hand. Its [id] stays the same from look to look, so two hands are never taken for one. */
+class RaisedHand(val id: Int, val region: Region)
+
+private val ARMS = listOf(BodyPart.LEFT_WRIST to BodyPart.LEFT_ELBOW, BodyPart.RIGHT_WRIST to BodyPart.RIGHT_ELBOW)
+
+private fun raisedHand(person: Person, wristPart: BodyPart, elbowPart: BodyPart, pictureWidth: Float): Region? {
+    val wrist = person[wristPart] ?: return null
+    val elbow = person[elbowPart] ?: return null
+    val shoulders = person.shoulderWidth
+    if (wrist.y > elbow.y - RAISE_MARGIN * shoulders) return null
+    val centre = wrist + (wrist - elbow) * HAND_BEYOND_WRIST
+    return square(centre, (shoulders * HAND_SCALE).coerceIn(MIN_REGION, MAX_REGION), pictureWidth)
+}
 
 /** A crop around the head, for reading the eyes. Null when the model did not see the face. */
 fun headRegion(person: Person, pictureWidth: Float): Region? {

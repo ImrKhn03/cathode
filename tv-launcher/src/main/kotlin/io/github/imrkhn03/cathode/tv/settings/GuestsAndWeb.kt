@@ -1,10 +1,15 @@
 package io.github.imrkhn03.cathode.tv.settings
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,28 +40,44 @@ internal fun GuestsAndWeb(stick: StickRuntime) {
     Heading("Guests")
     Notice("A guest scans the code with their phone's camera and gets a remote in their browser, with no app. Guests can move, play and pause for 12 hours.")
     val shown = invite
-    if (shown == null) {
-        ActionRow("Show a guest code", detail = if (address == null) "Connect the TV to Wi-Fi first" else "Makes a new pass and shows it here") {
-            problem = if (web.showInvite() == null) {
-                if (address == null) "The TV is not on Wi-Fi" else "Every guest pass is in use. Revoke one below"
+    val code = remember { BringIntoViewRequester() }
+    LaunchedEffect(shown?.pass?.id) { if (shown != null) code.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(code), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (shown != null) {
+            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                QrCode(shown.url, 220.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Label("Scan to get a remote", style = CathodeType.Strong)
+                    Label("Works on this Wi-Fi until ${time(shown.pass.expiresAtMs)}", color = CathodeColors.IvoryDim)
+                }
+            }
+        }
+        // One row for both states: a focused row that leaves the screen takes the focus with it.
+        ActionRow(
+            if (shown == null) "Show a guest code" else "Hide the code",
+            detail = when {
+                shown != null -> "The pass keeps working until it expires or you revoke it"
+                address == null -> "Connect the TV to Wi-Fi first"
+                else -> "Makes a new pass and shows it here"
+            },
+        ) {
+            if (shown != null) {
+                web.hideInvite()
             } else {
-                null
-            }
-            refresh++
-        }
-    } else {
-        Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            QrCode(shown.url, 220.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Label("Scan to get a remote", style = CathodeType.Strong)
-                Label("Works on this Wi-Fi until ${time(shown.pass.expiresAtMs)}", color = CathodeColors.IvoryDim)
+                problem = when {
+                    web.showInvite() != null -> null
+                    address == null -> "The TV is not on Wi-Fi"
+                    else -> "Every guest pass is in use. Revoke one below"
+                }
+                refresh++
             }
         }
-        ActionRow("Hide the code", detail = "The pass keeps working until it expires or you revoke it") { web.hideInvite() }
     }
     problem?.let { Notice(it, CathodeColors.Amber) }
+    val focus = LocalFocusManager.current
     for (pass in active) {
         ActionRow("Revoke ${pass.label}", detail = "Works until ${time(pass.expiresAtMs)}", tone = CathodeColors.Amber) {
+            focus.moveFocus(FocusDirection.Up)
             web.passes.revoke(pass.id)
             if (web.guestInvite.value?.pass?.id == pass.id) web.hideInvite()
             refresh++

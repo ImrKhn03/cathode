@@ -121,6 +121,23 @@ class LinkTest {
     }
 
     @Test
+    fun `a phone that pairs twice is listed once`() = within {
+        suspend fun pairTagged(): PairedKey {
+            val (remoteEnd, tvEnd) = pipe()
+            val prompt = RecordingPrompt()
+            val accepted = async { acceptor(prompt).accept(tvEnd) }
+            val remote = RemoteLink(remoteEnd)
+            val paired = remote.pair("Phone", deviceTag = "phone-a") { prompt.code.await() }
+            remote.open(paired)
+            accepted.await()
+            return paired
+        }
+        pairTagged()
+        val second = pairTagged()
+        assertEquals(listOf(second.deviceId), registry.devices.value.map { it.id })
+    }
+
+    @Test
     fun `the second remote joins the household, not as owner`() = within {
         pairOnce("First")
         val second = pairOnce("Second")

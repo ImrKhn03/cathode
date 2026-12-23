@@ -2,6 +2,7 @@ package io.github.imrkhn03.cathode.stick.core
 
 import java.net.URI
 import java.net.URISyntaxException
+import java.net.URLEncoder
 
 const val YOUTUBE_PACKAGE = "com.google.android.youtube"
 const val YOUTUBE_TV_URL = "https://www.youtube.com/tv"
@@ -11,7 +12,7 @@ const val PUTIO_PACKAGE = "io.put.putio"
 
 /**
  * The address of a YouTube link on YouTube's TV page, so a shared video opens where the remote can drive it.
- * Null for anything that is not a YouTube video, a playlist or a short.
+ * Null for anything that is not a YouTube video, a playlist, a short or a search.
  */
 fun youTubeTvUrl(link: String): String? {
     val uri = try {
@@ -35,12 +36,20 @@ fun youTubeTvUrl(link: String): String? {
         else -> return null
     }
     val list = query["list"]?.takeIf(VIDEO_ID::matches)
+    val search = query["search_query"]?.takeIf { it.isNotEmpty() && host == "youtube.com" && path == "/results" }
     return when {
+        search != null -> "$YOUTUBE_TV_URL#/search?q=" + search.replace("+", "%20")
         video != null && VIDEO_ID.matches(video) -> "$YOUTUBE_TV_URL#/watch?v=$video" + (list?.let { "&list=$it" } ?: "")
         host == "youtube.com" && path == "/playlist" && list != null -> "$YOUTUBE_TV_URL#/watch?list=$list"
         else -> null
     }
 }
+
+/** YouTube's own link for searching it, which [youTubeTvUrl] turns into the TV page's search. */
+fun youTubeSearchLink(query: String): String = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8")
+
+/** Whether an address on YouTube's TV page is its search screen, where typing belongs. */
+fun youTubeTvSearching(url: String): Boolean = url.startsWith("$YOUTUBE_TV_URL#/search")
 
 fun youTubeThumbnailUrl(videoId: String): String? =
     videoId.takeIf(VIDEO_ID::matches)?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }

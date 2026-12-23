@@ -116,4 +116,17 @@ class ShellProtocolTest {
         assertNull(ShellWire.request("{not json"))
         assertNull(ShellWire.request("""{"op":"launch-missiles"}"""))
     }
+
+    @Test
+    fun `the assistant requests survive the wire`() {
+        val requests = listOf(
+            ShellRequest.AssistantApp,
+            ShellRequest.Assistant(displayId = 13),
+            ShellRequest.AssistantCheck(taskId = 173),
+            ShellRequest.AssistantDismiss(taskId = 173),
+        )
+        for (request in requests) {
+            assertEquals(request, ShellWire.request(ShellWire.encode(request)))
+        }
+    }
 }

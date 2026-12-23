@@ -42,13 +42,16 @@ data class WakeState(
 )
 
 /**
- * "Hey Cathode" heard by the TV phone's own microphones. Android's speech recogniser runs on the device and
- * the words go no further unless they start with the wake phrase. Off until the owner switches it on.
+ * "Hey Cathode", and the phone's own assistant by its name, heard by the TV phone's own microphones.
+ * Android's speech recogniser runs on the device and the words go no further unless they start with the
+ * wake phrase. Off until the owner switches it on.
  */
 class WakeWordListener(
     private val context: Context,
     private val store: BlobStore,
     private val allowed: Flow<Boolean>,
+    private val assistant: () -> String?,
+    private val callAssistant: suspend () -> Unit,
     private val say: suspend (String) -> Unit,
 ) {
     private val state = MutableStateFlow(WakeState(enabled = store.read()?.decodeToString() == ON))
@@ -101,9 +104,13 @@ class WakeWordListener(
                 utterance@ while (true) {
                     when (val next = heard.receive()) {
                         is Heard.Words -> {
-                            val (after, event) = matcher.accept(next.transcript)
+                            val (after, event) = matcher.withAssistant(assistant()).accept(next.transcript)
                             matcher = after
                             when (event) {
+                                WakeEvent.Assistant -> {
+                                    Log.i(TAG, "Wake word: heard the assistant's name")
+                                    callAssistant()
+                                }
                                 WakeEvent.Woke -> {
                                     Log.i(TAG, "Wake word: heard its name")
                                     state.value = state.value.copy(listening = true)
@@ -124,9 +131,10 @@ class WakeWordListener(
                             matcher = WakeWordMatcher()
                             val missingLanguage = next.error in LANGUAGE_ERRORS
                             if (missingLanguage) withContext(Dispatchers.Main) { fetchLanguage(recognizer) }
+                            if (missingLanguage) Log.i(TAG, "Wake word: the phone has no speech pack for ${language ?: "its language"} yet")
                             state.value = state.value.copy(
                                 listening = false,
-                                problem = FETCHING_PACK.takeIf { missingLanguage },
+                                problem = packProblem(language).takeIf { missingLanguage },
                             )
                             failures = if (next.quiet) 0 else failures + 1
                             delay(
@@ -162,15 +170,17 @@ class WakeWordListener(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) return null
         val packs = SpeechPacks(context)
         val wanted = Locale.getDefault().toLanguageTag()
-        var asked = false
+        var checks = 0
         while (true) {
             val pack = packs.find(wanted)
             Log.i(TAG, "Wake word: speech pack for $wanted is $pack")
             val problem = when (pack) {
                 is SpeechPack.Use -> return pack.language
                 is SpeechPack.Download -> {
-                    if (!asked) packs.fetch(pack.language)
-                    asked = true
+                    if (checks++ % ASK_AGAIN_CHECKS == 0) {
+                        Log.i(TAG, "Wake word: asking the phone to fetch ${pack.language}")
+                        packs.fetch(pack.language)
+                    }
                     FETCHING_PACK
                 }
                 is SpeechPack.Downloading -> FETCHING_PACK
@@ -179,6 +189,14 @@ class WakeWordListener(
             state.value = state.value.copy(listening = false, problem = problem)
             delay(PACK_CHECK_MS)
         }
+    }
+
+    /** Some phones fetch a speech pack only for the language the phone itself is set to. */
+    private fun packProblem(language: String?): String {
+        val own = Locale.getDefault()
+        if (language == null || language.equals(own.toLanguageTag(), ignoreCase = true)) return FETCHING_PACK
+        return "This phone has no speech pack for ${own.displayName} and may refuse another language's. If listening " +
+            "does not start, choose ${Locale.forLanguageTag(language).displayName} under System, Date, time and language"
     }
 
     private fun request(language: String? = null) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -245,6 +263,9 @@ class WakeWordListener(
         const val LANGUAGE_RETRY_MS = 60_000L
         const val TAG = "Cathode"
         const val PACK_CHECK_MS = 20_000L
+
+        /** A request the phone's speech service dropped is made again after five minutes. */
+        const val ASK_AGAIN_CHECKS = 15
         const val FETCHING_PACK = "The phone is fetching its speech pack. Listening starts by itself once it has it"
         val LANGUAGE_ERRORS = setOf(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
     }

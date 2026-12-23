@@ -1,5 +1,10 @@
 package io.github.imrkhn03.cathode.tv.settings
 
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -50,8 +55,10 @@ internal val SettingsPage.id: String get() = title.lowercase().replace(Regex("[^
 fun settingsDirectory(): List<io.github.imrkhn03.cathode.library.SettingsPage> =
     pages.map { io.github.imrkhn03.cathode.library.SettingsPage(it.id, it.title) }
 
+private val LEAVING_KEYS = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Back)
+
 @Composable
-fun SettingsScreen(stick: StickRuntime, openPage: String? = null) {
+fun SettingsScreen(stick: StickRuntime, openPage: String? = null, entry: FocusRequester = remember { FocusRequester() }) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(openPage) {
         val wanted = pages.indexOfFirst { it.id == openPage }
@@ -60,7 +67,7 @@ fun SettingsScreen(stick: StickRuntime, openPage: String? = null) {
     val page = pages[selected.coerceIn(pages.indices)]
     val entries = remember { List(pages.size) { FocusRequester() } }
     val enterList: () -> Unit = { entries[selected.coerceIn(pages.indices)].requestFocus() }
-    Row(Modifier.fillMaxSize().focusProperties { onEnter = { enterList() } }.focusGroup()) {
+    Row(Modifier.fillMaxSize().focusRequester(entry).focusProperties { onEnter = { enterList() } }.focusGroup()) {
         Column(
             Modifier.width(230.dp).fillMaxHeight().padding(top = 8.dp)
                 .focusProperties { onEnter = { enterList() } }
@@ -87,11 +94,27 @@ fun SettingsScreen(stick: StickRuntime, openPage: String? = null) {
             }
         }
         Spacer(Modifier.width(24.dp))
+        val pane = remember { FocusRequester() }
+        var steering by remember { mutableStateOf(false) }
+        var held by remember { mutableStateOf(false) }
+        var dropped by remember { mutableIntStateOf(0) }
+        LaunchedEffect(dropped) { if (dropped > 0) runCatching { pane.requestFocus() } }
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
                 .padding(top = 8.dp)
+                .onPreviewKeyEvent { event ->
+                    steering = event.key in LEAVING_KEYS
+                    false
+                }
+                // A pressed row that goes away drops the focus, which would land on the tabs above.
+                .onFocusChanged { state ->
+                    if (held && !state.hasFocus && !steering) dropped++
+                    held = state.hasFocus
+                }
+                .focusRequester(pane)
+                .focusGroup()
                 .background(CathodeColors.Glass.copy(alpha = 0.82f), RoundedCornerShape(16.dp))
                 .padding(horizontal = 28.dp, vertical = 22.dp)
                 .verticalScroll(rememberScrollState()),

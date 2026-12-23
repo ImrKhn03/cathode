@@ -84,6 +84,9 @@ import io.github.imrkhn03.cathode.stick.core.percentOf
 import io.github.imrkhn03.cathode.stick.overlay.VolumeLevel
 import io.github.imrkhn03.cathode.tv.PairingOverlay
 import io.github.imrkhn03.cathode.vision.GestureState
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -291,15 +294,21 @@ private fun Ripples() {
     val beat by rememberInfiniteTransition(label = "listening").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(RIPPLE_MS), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(RIPPLE_MS, easing = LinearEasing), RepeatMode.Restart),
         label = "ripple",
     )
     Canvas(Modifier.fillMaxSize()) {
-        for (ring in 0..1) {
-            val grown = (beat + ring * 0.5f) % 1f
+        val breath = 0.5f - 0.5f * cos(2 * PI.toFloat() * beat)
+        val glow = size.minDimension * (0.62f + 0.06f * breath)
+        drawCircle(
+            Brush.radialGradient(listOf(CathodeColors.Phosphor.copy(alpha = 0.10f + 0.08f * breath), Color.Transparent), radius = glow),
+            radius = glow,
+        )
+        for (ring in 0 until RIPPLES) {
+            val grown = (beat + ring.toFloat() / RIPPLES) % 1f
             drawCircle(
-                CathodeColors.Phosphor.copy(alpha = 0.5f * (1f - grown)),
-                radius = size.minDimension * (0.42f + 0.3f * grown),
+                CathodeColors.Phosphor.copy(alpha = 0.45f * sin(PI.toFloat() * grown)),
+                radius = size.minDimension * (0.40f + 0.34f * grown),
                 style = Stroke(1.5.dp.toPx()),
             )
         }
@@ -390,7 +399,8 @@ private const val FRONT_POLL_MS = 400L
 private const val POINTER_FADE_MS = 420
 private const val POINTER_STIFFNESS = 3_000f
 private val SPARSE_MOVES_MS = 45L..300L
-private const val RIPPLE_MS = 1_600
+private const val RIPPLE_MS = 2_400
+private const val RIPPLES = 3
 
 private fun toastGlyph(toast: Toast): TvGlyph = when {
     toast.priority == ToastPriority.URGENT -> TvGlyph.ALERT
